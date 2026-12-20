@@ -1,6 +1,6 @@
 # GitHub Issues
 
-Use `gh` to manage tickets and specs in `AndreyRyab/ai-for-developers-project-386`. Before filing the first issue in a session, verify the target with `gh repo view --json nameWithOwner`.
+Use `gh` to manage tickets and specs in `AndreyRyab/ai-for-developers-project-387`. Before filing the first issue in a session, verify the target with `gh repo view --json nameWithOwner`.
 
 - Publish a ticket or spec with `gh issue create --title "..." --body-file <file>`.
 - Fetch a ticket with `gh issue view <number> --json number,title,body,labels,comments`. Find open work with `gh issue list --state open` and filter with `--label`.

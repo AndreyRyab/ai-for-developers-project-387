@@ -1,6 +1,6 @@
 # Call Calendar
 
-[![hexlet-check](https://github.com/AndreyRyab/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/AndreyRyab/ai-for-developers-project-386/actions)
+[![hexlet-check](https://github.com/AndreyRyab/ai-for-developers-project-387/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/AndreyRyab/ai-for-developers-project-387/actions)
 
 Build a calendar booking service with AI as part of Hexlet's [AI for Developers course](https://ru.hexlet.io/programs/ai-for-developers). See the [demo of the expected behavior](https://files.hexlet.app/a/2ipc5m).
 
@@ -47,8 +47,8 @@ Visitors can book a meeting for today or any of the following 13 dates in the ca
 Install [mise](https://mise.jdx.dev/getting-started.html) to use the project's pinned versions of Node.js, hk, and Pitchfork.
 
 ```bash
-git clone https://github.com/AndreyRyab/ai-for-developers-project-386.git
-cd ai-for-developers-project-386
+git clone https://github.com/AndreyRyab/ai-for-developers-project-387.git
+cd ai-for-developers-project-387
 mise trust
 mise install
 mise run setup
