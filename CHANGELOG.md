@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.0...v0.4.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** pin semver 7.8.6 to resolve GHSA-rfgr-cjwv-66j6 ([c46d73d](https://github.com/AndreyRyab/ai-for-developers-project-387/commit/c46d73d2e95bba860867828928d1a3753c96bffc))
+
 ## [0.4.0](https://github.com/AndreyRyab/ai-for-developers-project-386/compare/v0.3.0...v0.4.0) (2026-12-10)
 
 
