@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "findings"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GitHub Markdown: what the change does, what you checked, and what you could not check. Do not repeat the findings."
+    },
+    "findings": {
+      "type": "array",
+      "description": "Verified problems, most severe first. Empty when there are none.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "file", "line", "comment"],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": ["must-fix", "consider"],
+            "description": "must-fix for a defect or a broken rule, consider for a judgement call."
+          },
+          "file": {
+            "type": "string",
+            "description": "Path from the repository root."
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Line in the new version of the file."
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GitHub Markdown: the problem, the input or state that triggers it, the rule it breaks, and a suggested fix."
+          }
+        }
+      }
+    }
+  }
+}
