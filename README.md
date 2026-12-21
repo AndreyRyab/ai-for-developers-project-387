@@ -127,7 +127,7 @@ Start a new comment on an issue, a pull request, or a pull request diff with one
 ### Results
 
 - **Answer:** a comment from `github-actions[bot]` with a link to the run in **Actions**.
-- **File changes from an issue:** a new `agent/issue-<number>-<run>` branch and a pull request, which starts Quality gates.
+- **File changes from an issue:** a new `agent/issue-<number>-<run>` branch and a pull request, which starts Quality gates. The agent fills in the pull request template, and the workflow adds the commit and the run links. Check its risk assessment yourself.
 - **File changes from an open pull request:** a commit pushed to its branch.
 - **Failure:** a comment with a link to the run log.
 
@@ -169,7 +169,8 @@ The two agents have separate events. `review.yml` reacts to pull request changes
 | Criteria | `REVIEW.md` from the base commit, so a pull request cannot relax its own criteria. The workflow puts the text into the request to `claude --print`. |
 | Source issue | Issues that the pull request closes, or names in a `(#12)` suffix |
 | CI results | The job waits up to five minutes for the other checks, then passes on their results and the end of each failed log |
-| Instructions | In the **Run the reviewer** step. Its log lists every file and command the reviewer used, and the run fails when the reviewer opened no files. |
+| Instructions | In the **Run the reviewer** step. Its log lists every file and command the reviewer used. The run fails when the reviewer did not open `AGENTS.md`, `GLOSSARY.md`, or a changed file, except deleted files, generated files, and lockfiles. |
+| Result | Each finding has a file, a line, the conditions that trigger it, and its consequence. Without findings, the comment says that no confirmed defects were found. The summary also judges the description's risk level, verification, and rollback. |
 | Severity | `must-fix` for a defect or a broken rule, `consider` for a judgement call |
 | Agent access | Reading files, and a fixed list of read-only shell commands: `gh pr view`, `gh pr diff`, `gh pr checks`, `gh issue view`, `gh run view`, `git diff`, `git log`, `git show`, and `git status`. `.github/claude/review-settings.json` allows them and denies file changes and web access. The workflow adds `gh api` for the exact comment and review URLs of the pull request. Every other command is denied. |
 | Isolation | Shell commands run in a sandbox without the Claude token. The reviewer's settings, schema, and CLI version come from the base commit, and `--setting-sources user` ignores the project settings in the pull request. The workflow file itself comes from the pull request, so review changes to `.github/workflows/` yourself. |

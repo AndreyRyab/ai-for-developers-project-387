@@ -14,7 +14,7 @@
     },
     "pr_body": {
       "type": "string",
-      "description": "Behavior change and how it was verified. Omit when no file changed."
+      "description": "Every section of .github/pull_request_template.md, filled in for this change. Omit when no file changed."
     }
   }
 }

@@ -6,28 +6,32 @@
 
 ## Verification
 
-<!-- Check only what you did. Remove the lines that do not apply. -->
+<!-- Choose the checks by the consequences of a mistake: see "Depth of checking" in REVIEW.md. After each push, check again and update the commit and the links. -->
 
-- [ ] `mise run check` passes. Failing gates:
-- [ ] A test covers the change, and it failed before the change.
-- [ ] A changed booking rule has a test on both sides of its boundary ([REVIEW.md](../blob/main/REVIEW.md)).
-- [ ] A contract change starts in `spec/main.tsp` and includes the output of `mise run generate`.
-- [ ] Tried in the running app. Steps and result:
+**Checked commit:** <!-- Full SHA of the pull request's last commit. -->
+
+| Command or steps | Result | Run |
+| --- | --- | --- |
+| `mise run check` | <!-- passed, or the failing gates --> | <!-- link to the Quality gates run for this commit, or "local" --> |
+
+<!-- Add a row for each other check: a test that failed before the change, both sides of a changed booking boundary, steps in the running app. -->
 
 **Not verified:** <!-- What you could not check and why, or "nothing". -->
 
 ## Risk
 
-**Level:** <!-- low, medium, or high -->
+**Level:** <!-- low, medium, or high, by the consequences of a mistake. The number of changed lines is not a reason. -->
 
-<!-- What could break, who would notice, and how: a failed check, a log, a page. Consider the base time zone, overlapping bookings, visitor privacy, the API contract, and workflow permissions or secrets. -->
+**What could break:** <!-- The behavior that could fail, and under which conditions. -->
+
+**Who it affects:** <!-- The calendar owner, visitors, or developers, and how they would notice. -->
+
+**Access to code or secrets:** <!-- "Unchanged", or what changes in workflow permissions, triggers, or secrets, with a link to a person's separate decision. -->
 
 ## Rollback
 
-<!-- Keep the line that applies. Add what a revert does not undo: Render settings, secrets, labels, published releases. -->
+**Undo in Git:** <!-- The command, such as `git revert <sha>` for each commit, newest first, in a new pull request. -->
 
-- **Revert:** `git revert` this pull request's commits in a new pull request. Render deploys it after the checks pass.
-- **Urgent:** in Render, open **Deploys** and roll back to the last good deploy, then revert as above. A rollback turns off automatic deploys, so turn them on again in **Settings**.
-- **No app change:** the change affects only documentation, tests, or workflows. Revert the commits. Render still redeploys the app.
+**Check that the behavior is back:** <!-- The command or steps, and the result to expect after the revert. -->
 
-<!-- Every deploy and rollback restarts the app and deletes all bookings and added meeting types. -->
+**Data:** <!-- "Not affected", or which bookings, meeting types, or time zone settings change, whether undoing the code is enough, and what else to do if it is not. -->

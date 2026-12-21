@@ -6,7 +6,7 @@
     "summary": {
       "type": "string",
       "minLength": 1,
-      "description": "GitHub Markdown: what the change does, which files you opened, what you checked, and what you could not check. Do not repeat the findings."
+      "description": "GitHub Markdown: what the change does, what you checked, whether the description's risk level and verification hold up, and what you could not check. Do not repeat the findings."
     },
     "findings": {
       "type": "array",
@@ -14,7 +14,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["severity", "file", "line", "comment"],
+        "required": ["severity", "file", "line", "comment", "conditions", "consequence"],
         "properties": {
           "severity": {
             "type": "string",
@@ -33,7 +33,17 @@
           "comment": {
             "type": "string",
             "minLength": 1,
-            "description": "GitHub Markdown: the problem, the input or state that triggers it, the rule it breaks, and a suggested fix."
+            "description": "GitHub Markdown: the problem, the rule it breaks, and a suggested fix."
+          },
+          "conditions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The concrete input, state, or sequence of steps that triggers the problem."
+          },
+          "consequence": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What goes wrong then, and for whom: the calendar owner, visitors, or developers."
           }
         }
       }
