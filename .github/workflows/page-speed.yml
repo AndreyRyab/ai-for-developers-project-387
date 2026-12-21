@@ -79,7 +79,10 @@ jobs:
             )
             number=${url##*/}
           fi
-          echo "number=$number" | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "number=$number"
+            echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } | tee -a "$GITHUB_OUTPUT"
       - name: Collect the Lighthouse report
         id: collect
         # The Docker image fixes the calendar's time zone, and the browser uses the same one in case it does not.
@@ -231,14 +234,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           LOG: ${{ steps.log.outputs.number }}
+          STARTED: ${{ steps.log.outputs.started }}
         run: |
           set -o pipefail
           result=$RUNNER_TEMP/page-speed-agent/result.json
           summary=$RUNNER_TEMP/page-speed/summary.json
           status=0
-          comments=$(gh api --paginate "repos/$GH_REPO/issues/$LOG/comments" --jq '.[] | select(.body | contains(env.RUN_URL)) | .id' | wc -l)
+          # Comments posted since the run started that link this attempt. A link to attempt 10 does not
+          # count for attempt 1, so the character after the link must not be a digit.
+          gh api --paginate "repos/$GH_REPO/issues/comments?since=$STARTED&per_page=100" --jq '.[]
+            | select(.body | split(env.RUN_URL) | .[1:] | any(.[0:1] | test("[0-9]") | not))
+            | {issue: (.issue_url | split("/") | last | tonumber), url: .html_url}' |
+            jq -s . > "$RUNNER_TEMP/run-comments.json"
+          comments=$(jq --argjson log "$LOG" 'map(select(.issue == $log)) | length' "$RUNNER_TEMP/run-comments.json")
           if (( comments != 1 )); then
             echo "::error::The log issue #$LOG has $comments comments with this run's link instead of one."
+            status=1
+          fi
+          # The agent may comment on any issue, so make sure it commented only where its result says.
+          stray=$(jq -r --argjson log "$LOG" --slurpfile result "$result" '
+            ([$log] + [$result[0].structured_output.issues[] | select(.action == "commented") | .number]) as $allowed
+            | map(select(.issue as $i | $allowed | index($i) | not) | .url) | join(" ")' "$RUNNER_TEMP/run-comments.json")
+          if [[ -n $stray ]]; then
+            echo "::error::The agent commented outside the log and the issues it reported: $stray"
             status=1
           fi
           if jq -e '.candidates == []' "$summary" > /dev/null &&

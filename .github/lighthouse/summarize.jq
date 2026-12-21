@@ -14,6 +14,7 @@ def significant:
   | any(("LCP", "FCP", "TBT", "INP", "CLS"); ($s[.] // 0) >= thresholds[.])
     or (.details.overallSavingsBytes // 0) >= thresholds.bytes;
 # A metric audit has no details, so its evidence comes from the audit that names the elements involved.
+# Metrics without such an audit, such as Speed Index, get no evidence.
 def evidenceFor: {
   "cumulative-layout-shift": "layout-shifts",
   "largest-contentful-paint": "lcp-breakdown-insight",
@@ -44,7 +45,7 @@ def path: sub("^https?://[^/]+"; "") | if . == "" then "/" else . end;
         displayValue,
         score,
         metricSavings,
-        items: (if $ref.group == "metrics" then ($r.audits[evidenceFor[$ref.id]] // {}) else . end | items),
+        items: (if $ref.group == "metrics" then ($r.audits[evidenceFor[$ref.id] // ""] // {}) else . end | items),
         candidate: ($ref.group == "metrics" or significant)
       }
   ] as $results

@@ -69,11 +69,11 @@
     "speed-index": {
       "id": "speed-index",
       "title": "Speed Index",
-      "score": 0.99,
+      "score": 0.82,
       "scoreDisplayMode": "numeric",
-      "numericValue": 1520,
+      "numericValue": 4180,
       "numericUnit": "millisecond",
-      "displayValue": "1.5 s"
+      "displayValue": "4.2 s"
     },
     "image-delivery-insight": {
       "id": "image-delivery-insight",
