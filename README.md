@@ -131,6 +131,12 @@ Start a new comment on an issue, a pull request, or a pull request diff with one
 
 Review agent pull requests like any other. The agent can misread a task, and text in a public issue can try to mislead it.
 
+### Find the result and logs of a run
+
+- **Comment:** the answer or failure notice appears in the same issue or pull request, with a link to the run.
+- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request.
+- **Command line:** list recent runs of this workflow with `gh run list --workflow claude.yml`, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
+
 ### Tokens and permissions
 
 Add these Actions repository secrets under **Settings → Secrets and variables → Actions**.
