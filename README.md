@@ -155,7 +155,8 @@ Start a new comment on an issue, a pull request, or a pull request diff with one
 | Forks | The agent does not run on pull requests from forks. The run stops before any step that uses a secret. |
 | Model | `claude-sonnet-5-5`, set in the **Run the agent** step |
 | CLI version | Claude Code 2.1.353, locked in `.github/claude/package-lock.json` |
-| Time limits | 30 minutes for the `agent` job, 10 minutes for `publish` |
+| Runs per pull request | 3, set by `MAX_RUNS` in the `agent` job. See [Run limit for a pull request](#run-limit-for-a-pull-request). |
+| Time limits | 18 minutes for the call to the model, 30 minutes for the `agent` job, 10 minutes for `publish`, 5 minutes for `report` |
 | Parallel runs | One per issue or pull request. The next command waits. GitHub keeps one waiting run, so a third command replaces the second. |
 
 ### Results
@@ -163,14 +164,37 @@ Start a new comment on an issue, a pull request, or a pull request diff with one
 - **Answer:** a comment from `github-actions[bot]` with a link to the run in **Actions**.
 - **File changes from an issue:** a new `agent/issue-<number>-<run>` branch and a pull request, which starts Quality gates. The agent fills in the pull request template, and the workflow adds the commit and the run links. Check its risk assessment yourself.
 - **File changes from an open pull request:** a commit pushed to its branch.
-- **Failure:** a comment with a link to the run log.
+- **Failure:** a comment from the `report` job with the reason, the last commit, a link to the log, and the status "needs a person". See [Why the agent stopped](#why-the-agent-stopped).
 
 Review agent pull requests like any other. The agent can misread a task, and text in a public issue can try to mislead it.
+
+### Run limit for a pull request
+
+One pull request gets three agent runs. The `agent` job counts them before it installs anything or calls the model. After that, `/oc` and `/claude` end with `limit_exhausted`, and a person decides what to do next.
+
+- **What counts:** every command from a trusted person in a general or line comment, whatever its result. Canceled runs, timeouts, commands replaced in the queue, and each **Re-run** count too. Ignored comments do not.
+- **Where the count comes from:** the history of `claude.yml` runs, matched by the number in the run name, plus `run_attempt` for repeated runs. The job reads it with `actions: read`, so the agent cannot delete runs or reset the count. Comments only report the count, and editing or deleting them changes nothing.
+- **If the history cannot be read:** the run ends with `infra`, without a call to the model.
+- **What it does not limit:** commands on issues, automatic triage and review, and new pull requests, which start with a new budget. Runs from before this limit was added do not count.
+- **What it relies on:** the preserved run history and the reviewed workflow file. A repository administrator can delete runs or change the limit. For line comments, GitHub takes `claude.yml` from the pull request, so check any change to it there. Do not give `AGENT_GITHUB_TOKEN` access to **Actions** or **Workflows**.
+
+### Why the agent stopped
+
+| Reason | Meaning |
+| --- | --- |
+| `limit_exhausted` | The pull request has used all its runs. The model was not called. |
+| `timeout` | The call to the model did not finish within 18 minutes. |
+| `infra` | A step around the agent failed, such as installing a tool or reading the run history, or `CLAUDE_CODE_OAUTH_TOKEN` is missing. |
+| `agent_failed` | Any other error of the agent, or no answer. |
+| `fork_rejected` | The pull request comes from a fork. |
+| `unknown` | The workflow could not tell, for example after a cancellation. Check the log. |
+
+Nothing retries by itself. A person reads the log and chooses the next step.
 
 ### Find the result and logs of a run
 
 - **Comment:** the answer or failure notice appears in the same issue or pull request, with a link to the run.
-- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request. For automatic triage, choose **Issue triage**, which has one `triage` job. For reviews, choose **Pull request review**, which has one `review` job.
+- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, `publish` shows the comment, branch, and pull request, and `report` shows why a run stopped. For automatic triage, choose **Issue triage**, which has one `triage` job. For reviews, choose **Pull request review**, which has one `review` job.
 - **Command line:** list recent runs with `gh run list --workflow claude.yml`, `--workflow triage.yml` for automatic triage, or `--workflow review.yml` for reviews, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
 
 ### Automatic triage of new issues
@@ -227,7 +251,7 @@ Add these Actions repository secrets under **Settings → Secrets and variables 
 | `CLAUDE_CODE_OAUTH_TOKEN` | Pays for the model from a Claude subscription. Create it with `claude setup-token` and replace it within a year. |
 | `AGENT_GITHUB_TOKEN` | Pushes branches and opens pull requests. Use a fine-grained token restricted to this repository, with read and write access to **Contents** and **Pull requests** only. |
 
-Both jobs in `claude.yml` give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. Comments and issues use it. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
+The `agent` and `publish` jobs in `claude.yml` give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. The `agent` job also has `actions: read` for the run limit, and `report` has only the two write permissions. Comments and issues use this token. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
 
 `.github/claude/settings.json` applies only on the runner. It limits file tools to the repository, allows a fixed list of shell commands, and denies the rest. Shell commands run in a sandbox that hides the runner's home directory, except for the tools mise installed. Programs that an allowed command starts, such as tests, can read the job's `GITHUB_TOKEN`, which expires with the job, but not the Claude token.
 

@@ -1,5 +1,8 @@
 name: Claude agent
 
+# The run budget finds the runs of a pull request by this name, so keep it equal to TITLE below.
+run-name: 'Claude agent #${{ github.event.issue.number || github.event.pull_request.number }}'
+
 on:
   # Exception approved by the repository owner, review by 2027-03-21: comments are the only way to call
   # the agent. The job condition admits trusted people only, and the first step rejects forks.
@@ -26,14 +29,17 @@ jobs:
       group: claude-agent-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
     permissions:
+      actions: read # the run history, which this token cannot change
       contents: read
       issues: write
       pull-requests: write
     outputs:
+      reason: ${{ steps.reason.outputs.reason }}
       changed: ${{ steps.collect.outputs.changed }}
       sha: ${{ steps.target.outputs.sha }}
       head_ref: ${{ steps.target.outputs.head_ref }}
     env:
+      MAX_RUNS: 3 # agent runs for one pull request
       NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
       IS_PR: ${{ github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request != null }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -50,6 +56,7 @@ jobs:
           if [[ $IS_PR == true ]]; then
             pr=$(gh pr view "$NUMBER" --json isCrossRepository,state,headRefName,headRefOid)
             if [[ $(jq -r .isCrossRepository <<< "$pr") != false ]]; then
+              echo 'reason=fork_rejected' >> "$GITHUB_OUTPUT"
               echo '::error::The agent does not run on pull requests from forks.'
               exit 1
             fi
@@ -62,6 +69,39 @@ jobs:
             echo "sha=$sha"
             echo "head_ref=$head_ref"
           } >> "$GITHUB_OUTPUT"
+      # Keep this check in the same job as the model call: "Re-run failed jobs" does not repeat a separate
+      # job that succeeded. If the history cannot be read, the step fails and the model is not called.
+      - name: Check the run budget of the pull request
+        id: budget
+        if: env.IS_PR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: 'Claude agent #${{ github.event.issue.number || github.event.pull_request.number }}'
+        run: |
+          set -o pipefail
+          started=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)
+          # Runs of ignored comments end as skipped. Every other run counts, whatever its result, once per
+          # attempt. A run that started later than this one counts only with its earlier attempts.
+          gh api --paginate "repos/$GH_REPO/actions/workflows/claude.yml/runs?per_page=100" --jq '.workflow_runs[]' |
+            jq -s --arg title "$TITLE" --arg started "$started" --argjson id "$GITHUB_RUN_ID" '
+              unique_by(.id)
+              | map(select(.display_title == $title and .conclusion != "skipped" and .id != $id)
+                | {id, html_url, result: (.conclusion // .status),
+                    attempts: (if [.run_started_at, .id] < [$started, $id] then .run_attempt else .run_attempt - 1 end)})
+              | map(select(.attempts > 0))' > "$RUNNER_TEMP/history.json"
+          used=$(jq --argjson attempt "$GITHUB_RUN_ATTEMPT" 'map(.attempts) | add // 0 | . + $attempt' "$RUNNER_TEMP/history.json")
+          {
+            printf 'Agent run %s for pull request #%s. The limit is %s.\n\nEarlier runs:\n' "$used" "$NUMBER" "$MAX_RUNS"
+            jq -r '.[] | "- \(.html_url): \(.result), attempts: \(.attempts)"' "$RUNNER_TEMP/history.json"
+            printf -- '- This run, attempt %s\n' "$GITHUB_RUN_ATTEMPT"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "used=$used" >> "$GITHUB_OUTPUT"
+          if (( used > MAX_RUNS )); then
+            echo 'reason=limit_exhausted' >> "$GITHUB_OUTPUT"
+            echo "::error::The limit of $MAX_RUNS agent runs for this pull request is used up."
+            exit 1
+          fi
       - name: Check out the target commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,7 +128,9 @@ jobs:
           npm ci --prefix .github/claude
           echo "$PWD/.github/claude/node_modules/.bin" >> "$GITHUB_PATH"
           .github/claude/node_modules/.bin/claude --version
+      # The call stops after 18 minutes, which leaves the step time to record the reason.
       - name: Run the agent
+        id: agent
         timeout-minutes: 20
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -98,6 +140,11 @@ jobs:
           FILE_PATH: ${{ github.event.comment.path }}
           FILE_LINE: ${{ github.event.comment.line }}
         run: |
+          if [[ -z $CLAUDE_CODE_OAUTH_TOKEN ]]; then
+            echo 'reason=infra' >> "$GITHUB_OUTPUT"
+            echo '::error::The secret CLAUDE_CODE_OAUTH_TOKEN is missing.'
+            exit 1
+          fi
           kind=issue
           if [[ $IS_PR == true ]]; then kind='pull request'; fi
           {
@@ -106,7 +153,8 @@ jobs:
             printf 'Calling comment from %s:\n\n%s\n' "$AUTHOR" "${BODY#* }"
           } > "$RUNNER_TEMP/task.md"
           status=0
-          claude --print \
+          call_started=$SECONDS
+          timeout --kill-after=30s 18m claude --print \
             --model claude-sonnet-5-5 \
             --settings .github/claude/settings.json \
             --strict-mcp-config \
@@ -114,9 +162,16 @@ jobs:
             --json-schema "$(cat .github/claude/output-schema.json)" \
             --output-format json \
             < "$RUNNER_TEMP/task.md" > "$RUNNER_TEMP/result.json" || status=$?
+          # 124 means the time ran out. 137 means the same only when the full time passed: it also follows a crash.
+          if (( status == 124 || (status == 137 && SECONDS - call_started >= 18 * 60) )); then
+            echo 'reason=timeout' >> "$GITHUB_OUTPUT"
+            echo '::error::Claude Code did not finish within 18 minutes.'
+            exit 1
+          fi
           jq '{subtype, is_error, num_turns, duration_ms, permission_denials}' "$RUNNER_TEMP/result.json"
           if ! jq -e '.is_error == false and (.structured_output.reply | type == "string")' "$RUNNER_TEMP/result.json" > /dev/null; then
             jq -r '.result // empty' "$RUNNER_TEMP/result.json"
+            echo 'reason=agent_failed' >> "$GITHUB_OUTPUT"
             echo "::error::Claude Code returned no answer (exit code $status)."
             exit 1
           fi
@@ -143,17 +198,61 @@ jobs:
       - name: Post the answer
         env:
           GH_TOKEN: ${{ github.token }}
+          USED: ${{ steps.budget.outputs.used }}
         run: |
-          jq -r --arg run "$RUN_URL" '.structured_output.reply[0:60000] + "\n\n---\n[Agent run](" + $run + ")"' \
+          jq -r --arg run "$RUN_URL" --arg budget "${USED:+, $USED of $MAX_RUNS for this pull request}" \
+            '.structured_output.reply[0:60000] + "\n\n---\n[Agent run](" + $run + ")" + $budget' \
             "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/reply.md"
           gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/reply.md"
-      - name: Report a failed run
+      - name: Record why the run failed
+        id: reason
         if: failure()
         env:
-          GH_TOKEN: ${{ github.token }}
+          REASON: ${{ steps.target.outputs.reason || steps.budget.outputs.reason || steps.agent.outputs.reason }}
+          AGENT: ${{ steps.agent.outcome }}
         run: |
-          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --body "The agent could not finish this command. See the [run log]($RUN_URL)."
+          # Without a recorded reason, a step around the agent failed, or the agent step broke off.
+          if [[ -z $REASON && $AGENT != failure ]]; then REASON=infra; fi
+          echo "reason=${REASON:-unknown}" | tee -a "$GITHUB_OUTPUT"
+
+  # A separate job without the model still reports after the agent job was canceled or ran out of time.
+  report:
+    needs: agent
+    if: ${{ always() && (needs.agent.result == 'failure' || needs.agent.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One group per run, so that a report never cancels another one.
+    concurrency:
+      group: claude-report-${{ github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Publish the reason
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          IS_PR: ${{ github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request != null }}
+          REASON: ${{ needs.agent.outputs.reason || 'unknown' }}
+          LOGS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          case $REASON in
+            limit_exhausted) text='This pull request has used all its agent runs, so the model was not called. The log lists the counted runs.' ;;
+            timeout) text='The agent did not finish within its time limit.' ;;
+            infra) text='A step around the agent failed, such as installing a tool, or the model key is missing.' ;;
+            agent_failed) text='The agent stopped with an error or returned no answer.' ;;
+            fork_rejected) text='The agent does not run on pull requests from forks.' ;;
+            *) text='The reason is not known. The run may have been canceled, replaced in the queue, or stopped by the job time limit. Check the log.' ;;
+          esac
+          sha=$GITHUB_SHA
+          if [[ $IS_PR == true ]]; then
+            sha=$(gh pr view "$NUMBER" --json headRefOid --jq .headRefOid) || sha='not available'
+          fi
+          printf '**The agent stopped: `%s`**\n\n%s\n\n- **Status:** needs a person, who chooses the next step\n- **Last commit:** %s\n- **Logs:** [run log](%s)\n' \
+            "$REASON" "$text" "$sha" "$LOGS" > "$RUNNER_TEMP/report.md"
+          gh issue comment "$NUMBER" --body-file "$RUNNER_TEMP/report.md"
 
   # A fresh runner keeps AGENT_GITHUB_TOKEN away from the agent and from any code it ran.
   publish:

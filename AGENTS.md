@@ -46,7 +46,7 @@ Project skills live in `.claude/skills/`, pinned in `skills-lock.json`. Update t
 
 ### Agent on GitHub
 
-`/oc <task>` or `/claude <task>` in a new issue or pull request comment starts `.github/workflows/claude.yml`. Its instructions are in `.github/claude/prompt.md` and its permissions in `.github/claude/settings.json`. See [the README section](README.md#claude-agent-in-github-actions).
+`/oc <task>` or `/claude <task>` in a new issue or pull request comment starts `.github/workflows/claude.yml`. Its instructions are in `.github/claude/prompt.md` and its permissions in `.github/claude/settings.json`. A pull request gets three agent runs, counted from the workflow's run history, so do not change `run-name` in that workflow without the budget check. See [the README section](README.md#claude-agent-in-github-actions).
 
 ### Automatic triage
 
