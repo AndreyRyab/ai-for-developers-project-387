@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reply"],
+  "properties": {
+    "reply": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GitHub Markdown comment that answers the command."
+    },
+    "pr_title": {
+      "type": "string",
+      "description": "Conventional Commit subject for the file changes, without an issue number. Omit when no file changed."
+    },
+    "pr_body": {
+      "type": "string",
+      "description": "Behavior change and how it was verified. Omit when no file changed."
+    }
+  }
+}
