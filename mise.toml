@@ -8,6 +8,8 @@ pitchfork = "2.37.0"
 "github:betterleaks/betterleaks" = "1.10.1"
 jactionlint = "2.7.1"
 osv-scanner = "2.7.1"
+# jactionlint skips the shell scripts in workflows when shellcheck is missing.
+shellcheck = "0.12.0"
 "github:daveshanley/vacuum" = "0.43.0"
 
 [daemons.api]

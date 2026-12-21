@@ -250,8 +250,8 @@ jobs:
           if [[ $IS_PR == true ]]; then
             sha=$(gh pr view "$NUMBER" --json headRefOid --jq .headRefOid) || sha='not available'
           fi
-          printf '**The agent stopped: `%s`**\n\n%s\n\n- **Status:** needs a person, who chooses the next step\n- **Last commit:** %s\n- **Logs:** [run log](%s)\n' \
-            "$REASON" "$text" "$sha" "$LOGS" > "$RUNNER_TEMP/report.md"
+          printf '**The agent stopped: %s**\n\n%s\n\n- **Status:** needs a person, who chooses the next step\n- **Last commit:** %s\n- **Logs:** [run log](%s)\n' \
+            "\`$REASON\`" "$text" "$sha" "$LOGS" > "$RUNNER_TEMP/report.md"
           gh issue comment "$NUMBER" --body-file "$RUNNER_TEMP/report.md"
 
   # A fresh runner keeps AGENT_GITHUB_TOKEN away from the agent and from any code it ran.
