@@ -203,6 +203,7 @@ jobs:
           {
             echo "title=$title"
             echo "branch=$branch"
+            echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
       - name: Open a pull request
         id: pr
@@ -211,9 +212,15 @@ jobs:
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           TITLE: ${{ steps.push.outputs.title }}
           BRANCH: ${{ steps.push.outputs.branch }}
+          SHA: ${{ steps.push.outputs.sha }}
           BASE: ${{ github.event.repository.default_branch }}
         run: |
-          printf '\n\nRelated to #%s. Created by the [agent run](%s).\n' "$NUMBER" "$RUN_URL" >> "$RUNNER_TEMP/change/body.md"
+          # The commit does not exist yet when the agent writes the body, so the workflow adds it here.
+          {
+            printf '\n\n**Checked commit:** %s. The checks above come from the [agent run](%s), before this commit.\n' "$SHA" "$RUN_URL"
+            printf 'CI for this commit: [all checks](%s/%s/commit/%s/checks).\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$SHA"
+            printf '\nRelated to #%s.\n' "$NUMBER"
+          } >> "$RUNNER_TEMP/change/body.md"
           url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$BRANCH" \
             --title "$TITLE" --body-file "$RUNNER_TEMP/change/body.md")
           echo "url=$url" >> "$GITHUB_OUTPUT"

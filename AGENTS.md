@@ -34,7 +34,7 @@ Earlier commit subjects use imperative verbs such as “Add” and “Remove.”
 
 When a commit implements a GitHub issue, append the issue number in parentheses to the commit subject, for example `feat: book an available slot (#12)`.
 
-In the pull request, fill in every section of [the template](.github/pull_request_template.md): behavior, verification, risk, and rollback. `gh pr create --body` skips the template, so copy its sections yourself. Link a related issue when one exists. The Quality gates workflow runs `mise run check` on pull requests.
+In the pull request, fill in every section of [the template](.github/pull_request_template.md): behavior, verification, risk, and rollback. `gh pr create --body` skips the template, so copy its sections yourself. Choose the risk level and the checks by the consequences of a mistake, as [REVIEW.md](REVIEW.md#depth-of-checking) describes, not by the number of changed lines. Once CI finishes, add the run links and the checked commit with `gh pr edit`, and update them after each push. A change to workflow permissions, triggers, or secrets needs a person's separate decision before the merge. Link a related issue when one exists. The Quality gates workflow runs `mise run check` on pull requests.
 
 ## Agent skills
 
