@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.3...v0.5.0) (2026-12-21)
+
+
+### Features
+
+* show booking description in the upcoming meetings list ([#12](https://github.com/AndreyRyab/ai-for-developers-project-387/issues/12)) ([#12](https://github.com/AndreyRyab/ai-for-developers-project-387/issues/12)) ([d545d5d](https://github.com/AndreyRyab/ai-for-developers-project-387/commit/d545d5d9b5ab672f59a09f62981eb732951a6668))
+
 ## [0.4.3](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.2...v0.4.3) (2026-12-21)
 
 
