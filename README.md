@@ -40,7 +40,7 @@ Visitors can book a meeting for today or any of the following 13 dates in the ca
 - Fastify and TypeScript for the API
 - Svelte, TypeScript, and Vite for the web app, with shadcn-svelte components and Tailwind CSS
 - TypeSpec for the HTTP contract, OpenAPI 3.1 for the generated specification, and Hey API for the TypeScript SDK
-- Vitest for HTTP tests and Playwright Core for browser tests
+- Vitest for HTTP tests, Playwright Core for browser tests, and Playwright Test for scenarios in the running app
 
 ## Installation
 
@@ -93,11 +93,45 @@ Run `mise run dev` to start Fastify and Vite as background daemons. Open the loc
 | `mise daemons stop` | Stop both development servers. |
 | `mise run generate` | Compile `spec/main.tsp` to `spec/generated/openapi.yaml` and regenerate the client in `web/src/sdk/`. Run after editing the contract. |
 | `mise run test` | Run the HTTP and browser tests against local servers on temporary ports. |
+| `mise run e2e` | Build the web app and run the scenarios in `e2e/` against it. The report is in `e2e/results/report/`. |
 | `mise run check` | Run ESLint, type checks, the HTTP and browser tests, generation checks, OpenAPI and workflow linting, a Git history secret scan, and a dependency vulnerability scan. |
 | `mise run build` | Type-check both apps and build the web app into `web/dist/`. |
 | `mise exec -- npx shadcn-svelte add <component>` | Add a UI component to `web/src/lib/components/ui/` from the repository root. |
 
 The Quality gates workflow runs the same command on pull requests, pushes to `main`, and every Monday. The OSV scan requires network access and includes development dependencies from `package-lock.json`. The generation check uses a temporary directory and compares both generated outputs with the working tree.
+
+## Check of the running app
+
+`.github/workflows/running-app.yml` starts the built app and goes through the scenarios in `e2e/` in Chrome. It runs separately from the session that wrote the change. Quality gates checks GitHub's temporary merge commit, while this workflow checks the exact head commit of the pull request.
+
+| Setting | Value |
+| --- | --- |
+| Event | `pull_request`, so each push repeats the check. A new push cancels the stale run. |
+| Versions | The head commit, confirmed with `git rev-parse HEAD`, and the commit the branch started from. Both run the scenarios from the head commit. |
+| Scenarios | **Main:** a visitor books a slot and the calendar owner sees the meeting. **Adjacent:** a visitor who loses a slot keeps the text, sees no private details, and books the next one. They come from the [visitor workflow specification](https://github.com/AndreyRyab/ai-for-developers-project-386/issues/16). A new spec names its own. |
+| Result | The job fails when a scenario fails on the head commit. The base result only goes into the table, because a scenario for new behavior should fail there. |
+| Evidence | The `running-app-<SHA>` artifact, kept for 30 days: `result.md` with the commits and the table, and an HTML report with traces and screenshots for each version. Successful scenarios have traces too. |
+| Access | `contents: read` and no secrets |
+
+Before merging, a person opens the evidence for the current head commit. Set `pr` to the pull request number and run:
+
+```sh
+head_sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
+gh run download --name "running-app-$head_sha" --dir "running-app-$head_sha"
+cat "running-app-$head_sha/result.md"
+npx playwright show-report "running-app-$head_sha/head/report"
+```
+
+The download fails when the current commit has no evidence yet. An artifact for an older commit proves nothing about the current one. If a scenario failed on the base, open `base/report` too and make sure it failed for the expected reason. The automatic review can finish before this check, so its comment does not replace this step.
+
+To compare with another commit locally, build it in its own directory and pass the path:
+
+```sh
+git worktree add --detach ../base "$(git merge-base origin/main HEAD)"
+(cd ../base && npm ci && npx vite build web)
+APP_DIR=../base RESULTS_DIR=e2e/results/base npx playwright test
+git worktree remove ../base
+```
 
 ## Claude agent in GitHub Actions
 

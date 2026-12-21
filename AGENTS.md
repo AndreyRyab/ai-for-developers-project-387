@@ -28,6 +28,8 @@ Follow the handwritten TypeScript files by using ES module imports, two-space in
 
 Place Vitest tests beside the code as `*.test.ts`. Follow `api/app.test.ts` for HTTP tests. Listen on port `0`, assert the response status and body, and close the app in `finally`. Run the suite with `mise run test`. The suite has no configured coverage threshold.
 
+Scenarios for the running app are in `e2e/*.e2e.ts`. They start the built app as a separate process with the real time, so take dates and slots from the page. Run them with `mise run e2e`. When you change behavior, cover the main and adjacent scenarios from the issue's spec there, or extend existing ones. The new scenario must fail on the base commit for the expected reason and pass on yours, and the adjacent one must pass on both. To check the base yourself, see [the README section](README.md#check-of-the-running-app).
+
 ## Commits and Pull Requests
 
 Earlier commit subjects use imperative verbs such as “Add” and “Remove.” Write Conventional Commit messages such as `fix(api): handle an empty response` or `test: cover app startup`. The commit-message hook enforces this format.
@@ -55,6 +57,10 @@ Opening an issue as a trusted author starts `.github/workflows/triage.yml`, whic
 Opening a pull request, pushing to it, or marking a draft as ready starts `.github/workflows/review.yml`. It passes the calendar criteria in [REVIEW.md](REVIEW.md) to an independent reviewer. Read them before you change booking behavior.
 
 Resolve every finding before the merge: fix it, or answer it by number in a pull request comment with the reason it stays. When a finding could come back, add a test, a lint rule, or a clearer rule in `REVIEW.md` or this file in the same pull request.
+
+### Check of the running app
+
+Each push to a pull request starts `.github/workflows/running-app.yml`. It runs the scenarios on the exact head commit and on the base commit, and saves the traces in the `running-app-<SHA>` artifact. Copy both results into the pull request description. The author never ticks the merge checkbox: a person compares the SHA and opens the report.
 
 ### Issue tracker
 

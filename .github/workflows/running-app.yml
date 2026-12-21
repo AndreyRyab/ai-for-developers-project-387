@@ -1,0 +1,111 @@
+name: Running app check
+
+# This workflow runs code from the pull request, so it gets no secrets and cannot write to the repository.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Without ref, checkout takes a temporary merge commit instead of the author's version.
+      - name: Check out the head commit of the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record the commits under test
+        id: commits
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/evidence"
+          head=$(git rev-parse HEAD)
+          # The commit the branch started from, so newer commits on main do not affect the comparison.
+          base=$(git merge-base "$BASE_SHA" HEAD)
+          echo "git rev-parse HEAD: $head" | tee "$RUNNER_TEMP/evidence/commit.txt"
+          echo "Base commit: $base" | tee -a "$RUNNER_TEMP/evidence/commit.txt"
+          if [[ $head != "$HEAD_SHA" ]]; then
+            echo "::error::Checked out $head instead of the pull request head $HEAD_SHA."
+            exit 1
+          fi
+          {
+            echo "head=$head"
+            echo "base=$base"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install Node.js
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.0
+          install_args: node
+      - name: Build the head version
+        run: |
+          npm ci
+          npx vite build web
+      - name: Run the scenarios on the head version
+        env:
+          RESULTS_DIR: ${{ runner.temp }}/evidence/head
+        run: npx playwright test
+      # The base result shows what the change adds or fixes. A new scenario should fail here, so a failure
+      # does not fail the job. A person judges it from the table and the trace.
+      - name: Run the same scenarios on the base version
+        if: ${{ !cancelled() && steps.commits.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.commits.outputs.base }}
+          APP_DIR: ${{ runner.temp }}/base
+          RESULTS_DIR: ${{ runner.temp }}/evidence/base
+        run: |
+          git worktree add --detach "$APP_DIR" "$BASE"
+          (cd "$APP_DIR" && npm ci && npx vite build web)
+          npx playwright test
+      - name: Compare the results
+        if: ${{ !cancelled() && steps.commits.outcome == 'success' }}
+        env:
+          HEAD: ${{ steps.commits.outputs.head }}
+          BASE: ${{ steps.commits.outputs.base }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/evidence"
+          for version in base head; do
+            # A version that did not build or start leaves no results.
+            if [[ -s $version/results.json ]]; then
+              jq '[.. | objects | .specs? // empty | .[] | {(.title): .tests[0].results[-1].status}] | add // {}' "$version/results.json"
+            else
+              echo '{}'
+            fi > "$RUNNER_TEMP/$version.json"
+          done
+          {
+            printf '## Scenarios in the running app\n\n'
+            printf 'Head commit, from `git rev-parse HEAD`: `%s`\n\nBase commit: `%s`\n\n' "$HEAD" "$BASE"
+            printf '| Scenario | Base | Head |\n| --- | --- | --- |\n'
+            jq -rn --slurpfile base "$RUNNER_TEMP/base.json" --slurpfile head "$RUNNER_TEMP/head.json" '
+              ($base[0] + $head[0] | keys_unsorted[]) as $title
+              | "| \($title | gsub("\\|"; "\\|")) | \($base[0][$title] // "no result") | \($head[0][$title] // "no result") |"'
+            printf '\nA scenario for new or fixed behavior fails on the base and passes on the head. An adjacent scenario passes on both.\n'
+            printf '\n[Run](%s)\n' "$RUN_URL"
+          } | tee result.md >> "$GITHUB_STEP_SUMMARY"
+      # The name holds the commit, so a result for an older push cannot pass for the current one.
+      - name: Upload the evidence
+        if: ${{ !cancelled() && steps.commits.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: running-app-${{ steps.commits.outputs.head }}
+          # The HTML reports already contain the traces and screenshots.
+          path: |
+            ${{ runner.temp }}/evidence
+            !${{ runner.temp }}/evidence/*/traces
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30

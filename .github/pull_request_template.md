@@ -13,10 +13,14 @@
 | Command or steps | Result | Run |
 | --- | --- | --- |
 | `mise run check` | <!-- passed, or the failing gates --> | <!-- link to the Quality gates run for this commit, or "local" --> |
+| Running app check: <!-- names of the main and adjacent scenarios --> | <!-- result on the base commit and on the head commit --> | <!-- link to the Running app check run for this commit --> |
 
 <!-- Add a row for each other check: a test that failed before the change, both sides of a changed booking boundary, steps in the running app. -->
 
 **Not verified:** <!-- What you could not check and why, or "nothing". -->
+
+<!-- For the person who merges. Authors and agents leave it unchecked. Clear it after each push. -->
+- [ ] The `running-app-<SHA>` artifact is for the current head commit, and I opened its report.
 
 ## Risk
 
