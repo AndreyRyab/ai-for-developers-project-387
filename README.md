@@ -103,6 +103,8 @@ The Quality gates workflow runs the same command on pull requests, pushes to `ma
 
 `.github/workflows/claude.yml` runs [Claude Code](https://code.claude.com/docs) on a GitHub runner when a trusted participant calls it from a comment. Use it to explain issues, answer questions about the repository, manage issues, and make small changes.
 
+A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues).
+
 ### Call the agent
 
 Start a new comment on an issue, a pull request, or a pull request diff with one of these commands. The task follows on the same line and can continue below.
@@ -134,8 +136,8 @@ Review agent pull requests like any other. The agent can misread a task, and tex
 ### Find the result and logs of a run
 
 - **Comment:** the answer or failure notice appears in the same issue or pull request, with a link to the run.
-- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request.
-- **Command line:** list recent runs of this workflow with `gh run list --workflow claude.yml`, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
+- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request. For automatic triage, choose **Issue triage**, which has one `triage` job.
+- **Command line:** list recent runs with `gh run list --workflow claude.yml`, or `--workflow triage.yml` for automatic triage, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
 
 ### Automatic triage of new issues
 
