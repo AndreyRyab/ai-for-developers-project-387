@@ -46,6 +46,10 @@ Project skills live in `.claude/skills/`, pinned in `skills-lock.json`. Update t
 
 `/oc <task>` or `/claude <task>` in a new issue or pull request comment starts `.github/workflows/claude.yml`. Its instructions are in `.github/claude/prompt.md` and its permissions in `.github/claude/settings.json`. See [the README section](README.md#claude-agent-in-github-actions).
 
+### Automatic triage
+
+Opening an issue as a trusted author starts `.github/workflows/triage.yml`, which holds its own instructions. It skips sub-issues and issues that already have a state label. When you publish a spec or ticket, add `ready-for-agent` in the same `gh issue create` command.
+
 ### Issue tracker
 
 Track tickets and specs in GitHub Issues. See [issue tracker conventions](docs/agents/issue-tracker.md).

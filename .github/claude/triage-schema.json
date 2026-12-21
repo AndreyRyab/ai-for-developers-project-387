@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["category", "state", "comment"],
+  "properties": {
+    "category": {
+      "type": "string",
+      "enum": ["bug", "enhancement", "none"],
+      "description": "Category role. Use none when the issue is neither, such as a question."
+    },
+    "state": {
+      "type": "string",
+      "enum": ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human"],
+      "description": "State role that matches the comment."
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1,
+      "description": "GitHub Markdown triage comment, without the AI disclaimer."
+    }
+  }
+}

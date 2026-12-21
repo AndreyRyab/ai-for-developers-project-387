@@ -137,6 +137,22 @@ Review agent pull requests like any other. The agent can misread a task, and tex
 - **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request.
 - **Command line:** list recent runs of this workflow with `gh run list --workflow claude.yml`, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
 
+### Automatic triage of new issues
+
+`.github/workflows/triage.yml` runs when somebody opens an issue. The agent compares the request with the existing application, then the workflow posts one comment and sets a category and a state from the [triage labels](docs/agents/triage-labels.md). It never closes an issue, changes files, or starts an implementation.
+
+| Setting | Value |
+| --- | --- |
+| Event | `issues`, only `types: [opened]` |
+| Whose issues | Repository owner, organization members, and collaborators. The workflow ignores bots and everyone else. |
+| Skipped issues | Sub-issues and issues labelled `needs-info`, `ready-for-agent`, `ready-for-human`, or `wontfix`. Specs and tickets that the Claude agent publishes with `GITHUB_TOKEN` start no workflow at all. |
+| Instructions | In the request to `claude --print`, in the **Run the triage agent** step |
+| Agent access | `Read`, `Glob`, and `Grep` only, set in the workflow and `.github/claude/triage-settings.json`. The agent gets no GitHub token. |
+| Time limits | 15 minutes for the job, 10 minutes for the agent |
+| Parallel runs | One for the whole repository. GitHub keeps one waiting run, so a third issue opened at the same time cancels the second one's triage. |
+
+To triage an issue again, or one whose run was canceled, comment `/claude run triage`.
+
 ### Tokens and permissions
 
 Add these Actions repository secrets under **Settings → Secrets and variables → Actions**.
@@ -146,7 +162,7 @@ Add these Actions repository secrets under **Settings → Secrets and variables 
 | `CLAUDE_CODE_OAUTH_TOKEN` | Pays for the model from a Claude subscription. Create it with `claude setup-token` and replace it within a year. |
 | `AGENT_GITHUB_TOKEN` | Pushes branches and opens pull requests. Use a fine-grained token restricted to this repository, with read and write access to **Contents** and **Pull requests** only. |
 
-Both jobs give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. Comments and issues use it. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
+Both jobs in `claude.yml` give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. Comments and issues use it. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
 
 `.github/claude/settings.json` applies only on the runner. It limits file tools to the repository, allows a fixed list of shell commands, and denies the rest. Shell commands run in a sandbox that hides the runner's home directory, except for the tools mise installed. Programs that an allowed command starts, such as tests, can read the job's `GITHUB_TOKEN`, which expires with the job, but not the Claude token.
 
