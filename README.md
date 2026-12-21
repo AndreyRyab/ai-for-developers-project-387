@@ -305,6 +305,29 @@ The job summary shows the table, the candidates, the conclusion, and links to th
 
 A successful manual run checks the same steps without waiting for the schedule.
 
+#### Results of the first runs
+
+All runs started manually from `main` on 2026-12-21. Each one has a comment in the log issue [#28](https://github.com/AndreyRyab/ai-for-developers-project-387/issues/28), and the reports are in the artifacts of the runs.
+
+| Run | Report | Result | Agent |
+| --- | --- | --- | --- |
+| [50899920304](https://github.com/AndreyRyab/ai-for-developers-project-387/actions/runs/50899920304) | live, commit `169c11d` | **Failed.** The agent found a layout shift (CLS 0.779 on `/owner`, 0.161 on `/booking`) but could not write its drafts and published nothing. **Check the published result** caught the missing log comment. Fixed in [#29](https://github.com/AndreyRyab/ai-for-developers-project-387/pull/29). | 11 turns, 28 s |
+| [50902079491](https://github.com/AndreyRyab/ai-for-developers-project-387/actions/runs/50902079491) | live, commit `807cd3a` | Scores 99, 94, and 99 for `/`, `/booking`, and `/owner`. Two new issues: [#30](https://github.com/AndreyRyab/ai-for-developers-project-387/issues/30), a slow document response on `/` (651 ms), and [#31](https://github.com/AndreyRyab/ai-for-developers-project-387/issues/31), Total Blocking Time of 280 ms on `/booking`. | 18 turns, 41 s |
+| [50902784423](https://github.com/AndreyRyab/ai-for-developers-project-387/actions/runs/50902784423) | training | The training issue [#32](https://github.com/AndreyRyab/ai-for-developers-project-387/issues/32), with the `training` label and notice. The agent merged the three candidates (image, LCP, Speed Index) into one finding with the image as the cause. | 9 turns, 26 s |
+| [50903048937](https://github.com/AndreyRyab/ai-for-developers-project-387/actions/runs/50903048937) | training, repeated | **No duplicate.** The agent matched #32 by its marker, found the same values, and neither created an issue nor commented on #32. Only the log got this run's conclusion. | 4 turns, 12 s |
+
+The findings in #30 and #31 wait for a person's decision. They are not confirmed defects yet.
+
+#### What I learned about the agent
+
+- **Live results vary between runs.** The first live run showed a large layout shift and no blocking time. About ten minutes later the same pages had no layout shift, 280 ms of blocking time, and a slow document response. Keeping the median of three runs does not remove this, and the free Render plan adds its own latency. A finding is therefore a request to look closer, and the person who triages it should compare it with the log. A finding that has to appear in two runs in a row before it becomes an issue would cut the noise. That is the next change to consider.
+- **The agent stayed inside its inputs.** It filed only candidates, kept minor results in the log, and grouped candidates with one cause. In #30 it said itself that one observation cannot tell a cold start from a slow server.
+- **Its proposed actions are hypotheses.** For #31 it suggests splitting the bundle by page and loading the booking dialog later. That is plausible, but the agent cannot run the app, so a person should confirm the cause first.
+- **Check what the agent did, not what it says.** In the failed run the agent answered `new_finding` with no issues. Only the step that counts the log comments failed the run. Since then, the check also compares the answer with the issues.
+- **Permissions need a real run.** Claude Code checks the Write tool against `Edit` rules, so a `Write(...)` rule next to a denied `Edit` silently blocked every draft. Lint and review passed, and only a run on `main` showed it. Testing the permissions locally with the pinned CLI first would have saved one round trip.
+- **Deduplication works because of the marker.** The key in the issue body is stable, so the repeated run found its issue without guessing from the title.
+- **Cost:** one audit takes 1–3 minutes on the runner, and the agent needs 12–41 seconds of model time.
+
 ### Tokens and permissions
 
 Add these Actions repository secrets under **Settings → Secrets and variables → Actions**.
