@@ -169,7 +169,7 @@ The two agents have separate events. `review.yml` reacts to pull request changes
 | Criteria | `REVIEW.md` from the base commit, so a pull request cannot relax its own criteria. The workflow puts the text into the request to `claude --print`. |
 | Source issue | Issues that the pull request closes, or names in a `(#12)` suffix |
 | CI results | The job waits up to five minutes for the other checks, then passes on their results and the end of each failed log |
-| Instructions | In the **Run the reviewer** step |
+| Instructions | In the **Run the reviewer** step. Its log lists every file and command the reviewer used, and the run fails when the reviewer opened no files. |
 | Severity | `must-fix` for a defect or a broken rule, `consider` for a judgement call |
 | Agent access | Reading files, and a fixed list of read-only shell commands: `gh pr view`, `gh pr diff`, `gh pr checks`, `gh issue view`, `gh run view`, `git diff`, `git log`, `git show`, and `git status`. `.github/claude/review-settings.json` allows them and denies file changes and web access. The workflow adds `gh api` for the exact comment and review URLs of the pull request. Every other command is denied. |
 | Isolation | Shell commands run in a sandbox without the Claude token. `--setting-sources user` keeps hooks and settings from the pull request out of the run. |
