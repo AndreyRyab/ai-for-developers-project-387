@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.3](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.2...v0.4.3) (2026-12-21)
+
+
+### Bug Fixes
+
+* **api:** reject a malformed booking start with 400 ([88bdb23](https://github.com/AndreyRyab/ai-for-developers-project-387/commit/88bdb23c9e59f501be5a4e3fadb160f1d925551d))
+* **web:** hide technical errors when a booking confirmation fails ([847e3d4](https://github.com/AndreyRyab/ai-for-developers-project-387/commit/847e3d42af72e67ca7b2dfe94ed225fd2cc0c779))
+
 ## [0.4.2](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.1...v0.4.2) (2026-12-21)
 
 
