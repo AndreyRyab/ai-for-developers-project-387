@@ -61,3 +61,25 @@ it('offers quarter-hour Short session starts through the fourteenth local date a
     await app.close();
   }
 });
+
+it('keeps 09:00–18:00 working hours when the clocks change inside the booking window', async () => {
+  const app = createApp({ now: () => new Date('2027-03-25T12:00:00Z'), baseTimeZone: 'Europe/Belgrade' });
+  try {
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const response = await fetch(`${address}/api/availability?meetingTypeId=short-session`);
+    expect(response.status).toBe(200);
+    const { days }: VisitorAvailability = await response.json();
+    // Belgrade moves from UTC+1 to UTC+2 on Sunday, March 28.
+    const friday = days.find(day => day.date === '2027-03-26')!;
+    const monday = days.find(day => day.date === '2027-03-29')!;
+    expect(friday.slots).toHaveLength(36);
+    expect(friday.slots[0].start).toBe('2027-03-26T08:00:00.000Z');
+    expect(friday.slots.at(-1)?.end).toBe('2027-03-26T17:00:00.000Z');
+    expect(monday.slots).toHaveLength(36);
+    expect(monday.slots[0].start).toBe('2027-03-29T07:00:00.000Z');
+    expect(monday.slots.at(-1)?.end).toBe('2027-03-29T16:00:00.000Z');
+    expect(days.at(-1)?.date).toBe('2027-04-07');
+  } finally {
+    await app.close();
+  }
+});
