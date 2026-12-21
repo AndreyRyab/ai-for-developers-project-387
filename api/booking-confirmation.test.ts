@@ -49,6 +49,7 @@ it('rejects empty or whitespace booking details and starts outside the local boo
       { start: '2026-12-07T16:45:00Z' }, // 30 minutes would pass 18:00.
       { start: '2026-12-12T08:00:00Z' }, { start: '2026-12-21T08:00:00Z' },
       { start: '2026-12-07' }, { start: '2026-12-07T08:00:00' },
+      { start: { toString: null, valueOf: null } }, // Converting this to a string or number throws.
     ]) {
       const response = await send(address, 'bookings', { ...sample, ...invalid });
       expect(response.status, JSON.stringify(invalid)).toBe(400);
