@@ -142,7 +142,7 @@ Add these Actions repository secrets under **Settings → Secrets and variables 
 
 Both jobs give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. Comments and issues use it. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
 
-`.github/claude/settings.json` applies only on the runner. It limits file tools to the repository, allows a fixed list of shell commands, and denies the rest. The limit on file tools does not cover programs that an allowed command starts, such as tests. Those programs can read the job's `GITHUB_TOKEN`, which expires with the job, but not the Claude token.
+`.github/claude/settings.json` applies only on the runner. It limits file tools to the repository, allows a fixed list of shell commands, and denies the rest. Shell commands run in a sandbox that hides the runner's home directory, except for the tools mise installed. Programs that an allowed command starts, such as tests, can read the job's `GITHUB_TOKEN`, which expires with the job, but not the Claude token.
 
 ### Differences from OpenCode
 

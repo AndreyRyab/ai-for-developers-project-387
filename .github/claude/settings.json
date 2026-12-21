@@ -4,6 +4,11 @@
     "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
     "DISABLE_AUTOUPDATER": "1"
   },
+  "sandbox": {
+    "filesystem": {
+      "allowRead": ["~/.local/share/mise"]
+    }
+  },
   "permissions": {
     "defaultMode": "dontAsk",
     "blockReadsOutsideWorkingDirectories": true,
