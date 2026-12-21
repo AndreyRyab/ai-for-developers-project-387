@@ -142,3 +142,36 @@ it('shows the confirmed booking when the availability refresh fails', async () =
     expect(await receipt.evaluate(node => node === node.ownerDocument.activeElement)).toBe(true);
   });
 }, 30000);
+
+it('keeps the form open and hides technical errors when a confirmation gets no usable answer', async () => {
+  const app = createApp({ now: () => new Date('2026-12-07T07:59:00Z'), baseTimeZone: 'Europe/Belgrade' });
+  await withCalendarBrowser(app, async (browser, home) => {
+    const visitor = await browser.newPage();
+    await visitor.goto(home);
+    await visitor.getByRole('link', { name: 'Go as a visitor' }).click();
+    const tuesday = visitor.getByRole('list', { name: 'Tuesday, December 8' });
+    await tuesday.getByRole('button', { name: '14:15', exact: true }).click();
+    const dialog = visitor.getByRole('dialog');
+    const title = dialog.getByRole('textbox', { name: 'Title' });
+    const confirm = dialog.getByRole('button', { name: 'Confirm booking' });
+    const alert = dialog.getByRole('alert');
+    await title.fill('Portfolio review');
+    await dialog.getByRole('textbox', { name: 'Description' }).fill('Discuss recent work');
+
+    await visitor.route('**/api/bookings', route => route.abort());
+    await confirm.click();
+    await alert.waitFor();
+    expect(await alert.innerText()).toBe('Could not confirm this booking. Choose another time or try again.');
+
+    await visitor.unroute('**/api/bookings');
+    await visitor.route('**/api/bookings', route => route.fulfill({
+      status: 500, json: { statusCode: 500, error: 'Internal Server Error', message: 'Cannot read properties of undefined' },
+    }));
+    const failed = visitor.waitForResponse('**/api/bookings');
+    await confirm.click();
+    await failed;
+    await confirm.waitFor();
+    expect(await alert.innerText()).toBe('Could not confirm this booking. Choose another time or try again.');
+    expect(await title.inputValue()).toBe('Portfolio review');
+  });
+}, 30000);

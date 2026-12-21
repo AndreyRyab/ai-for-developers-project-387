@@ -35,7 +35,7 @@
     saving = true;
     message = '';
     try {
-      const { data, error } = await confirmBooking({
+      const { data, error, response } = await confirmBooking({
         body: { meetingTypeId: selection.type.id, start: selection.slot.start, title, description },
       });
       if (data) {
@@ -47,7 +47,9 @@
         dialog.close();
         onunavailable(error.code === 'start-in-past' ? 'This start time has passed.' : 'Another visitor booked this time.');
       } else {
-        message = error && 'message' in error ? error.message : 'Could not confirm this booking. Choose another time or try again.';
+        // Only these statuses carry a message for the visitor. Network and server errors hold technical text.
+        const explained = response?.status === 400 || response?.status === 404;
+        message = explained && error && 'message' in error ? error.message : 'Could not confirm this booking. Choose another time or try again.';
       }
     } catch {
       message = 'Could not confirm this booking. Try again.';
