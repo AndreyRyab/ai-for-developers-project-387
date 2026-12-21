@@ -58,6 +58,10 @@ Opening a pull request, pushing to it, or marking a draft as ready starts `.gith
 
 Resolve every finding before the merge: fix it, or answer it by number in a pull request comment with the reason it stays. When a finding could come back, add a test, a lint rule, or a clearer rule in `REVIEW.md` or this file in the same pull request.
 
+### Page speed audit
+
+`.github/workflows/page-speed.yml` audits the live app with Lighthouse every day and on a manual run. Its agent files an issue labelled `page-speed` and `needs-triage` for each new finding and comments on the **Page speed audit log** issue. Treat such an issue as an incoming request: a person decides on it before a spec. See [the README section](README.md#page-speed-audit).
+
 ### Check of the running app
 
 Each push to a pull request starts `.github/workflows/running-app.yml`. It runs the scenarios on the exact head commit and on the base commit, and saves the traces in the `running-app-<SHA>` artifact. Copy both results into the pull request description. The author never ticks the merge checkbox: a person compares the SHA and opens the report.

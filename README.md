@@ -137,7 +137,7 @@ git worktree remove ../base
 
 `.github/workflows/claude.yml` runs [Claude Code](https://code.claude.com/docs) on a GitHub runner when a trusted participant calls it from a comment. Use it to explain issues, answer questions about the repository, manage issues, and make small changes.
 
-A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues). A third, `.github/workflows/review.yml`, reviews pull requests. See [Automatic pull request review](#automatic-pull-request-review).
+A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues). A third, `.github/workflows/review.yml`, reviews pull requests. See [Automatic pull request review](#automatic-pull-request-review). A fourth, `.github/workflows/page-speed.yml`, audits the speed of the live app's pages every day. See [Page speed audit](#page-speed-audit).
 
 ### Call the agent
 
@@ -242,6 +242,69 @@ Resolve every finding before the merge: fix it, or answer it by number in a pull
 
 While you push often, keep the pull request a draft to save model usage. The review starts when you mark it ready.
 
+### Page speed audit
+
+`.github/workflows/page-speed.yml` checks how fast the pages of the live app load. An ordinary step collects a Lighthouse report. The agent reads it, looks for issues about the same problem, files a separate issue for each new finding, and records the conclusion of every run in the log issue.
+
+| Setting | Value |
+| --- | --- |
+| Events | `schedule` with the cron expression `17 3 * * *`, once a day at 03:17 UTC, and `workflow_dispatch` for a manual run. Both run the file from `main`. |
+| App | The live app at [call-calendar-sd42.onrender.com](https://call-calendar-sd42.onrender.com): `/`, `/booking`, and `/owner`. The step first calls `/api/health` until Render wakes the app, so the start-up time does not count. |
+| Report | Lighthouse 13.7.0, locked in `.github/lighthouse/package-lock.json`. The performance category on a mobile device with simulated throttling. Each page runs three times, and the run with the median score is kept. |
+| Candidates | `.github/lighthouse/summarize.jq` turns the reports into `summary.json`. A candidate is a metric outside Lighthouse's "good" range, or an insight or diagnostic that would save at least 300 ms of LCP or FCP, 100 ms of TBT or INP, 0.05 of CLS, or 100 KiB. Smaller results are minor and only go into the log. |
+| Instructions | In the request to `claude --print`, in the **Run the audit agent** step |
+| Agent access | Reading the repository and the report, writing drafts to the report's `drafts/` folder, and four shell commands: `gh issue list`, `gh issue view`, `gh issue create`, and `gh issue comment`. `.github/claude/audit-settings.json` allows them and denies the rest. |
+| Job permissions | `contents: read` and `issues: write`. The agent's commands use `GITHUB_TOKEN`, passed as `GH_TOKEN`. The audit changes no code and opens no pull requests, so it gets no `AGENT_GITHUB_TOKEN`. |
+| Time limits | 30 minutes for the job, 15 minutes for the agent step, which stops the model after 13 |
+| Parallel runs | One audit at a time, through `concurrency: page-speed-audit`, so two runs cannot both miss each other's issue. A manual run during the scheduled one waits. |
+| Evidence | The `page-speed-audit-<run>-<attempt>` artifact, kept for 90 days: `summary.json`, `run.json` with the app and the commit, `reports/` with the JSON and HTML report of each page, and `runs/` with the JSON of every run. `page-speed-agent-<run>-<attempt>` keeps the agent's request, answer, and drafts. |
+
+#### What the agent does
+
+1. It takes findings only from the candidates. Candidates with one cause, such as an oversized image and a slow LCP, form one finding.
+2. It looks for an issue about the same problem: by the marker `<!-- page-speed-audit keys=... -->` in issues labelled `page-speed`, and by title, for issues that a person filed by hand.
+   - An open issue gets a comment only with new information: a value at least 20% worse, a new page, or a different cause. Otherwise the agent leaves it unchanged.
+   - An issue closed as completed means the problem came back, so the agent files a new issue that links the old one.
+   - An issue closed as not planned stays as it is.
+3. A new issue describes the problem with its values, proposes an action, and links the report: the app, the commit of `main`, the Lighthouse settings, the run, and the artifact. It gets the labels `page-speed` and `needs-triage`.
+4. It posts one comment in the **Page speed audit log** issue, labelled `page-speed-log`: the app, a table of scores and metrics for each page, the conclusion, and the run link. When nothing reaches the thresholds, the conclusion says so. The values stay in the comment after the artifact expires.
+
+The agent publishes by itself, so the **Check the published result** step confirms what it did. The run fails when the log has no comment or several comments for this run, when the agent reports a finding without candidates, when a new issue lacks its labels or marker, or when two open `page-speed` issues share a key. A failed run leaves a comment in the log.
+
+#### A finding is an incoming request
+
+Issues created with `GITHUB_TOKEN` start no workflow, so automatic triage skips them, and `needs-triage` marks them for a person. The person decides whether the finding is worth the work. If it is, the usual chain follows: a spec, then tickets. The agent never starts an implementation. A pull request for a finding is an optional next step that this workflow does not take. If you add it, give the pull request its own job with `AGENT_GITHUB_TOKEN`, as in `claude.yml`, and check open pull requests for the same issue first.
+
+#### Training report
+
+The live app may have nothing to report. To show how an issue is filed, run the audit with the training report:
+
+```sh
+gh workflow run page-speed.yml --ref main -f report=training
+```
+
+The step then skips Lighthouse and uses `.github/lighthouse/training-report.json`, a hand-written report with one prepared finding: an image that Call Calendar does not have. Its notice and every issue from it say that it is a training example and not a confirmed defect. The title starts with `[Training]`, the issue gets the `training` label, and its keys start with `training/`, so a training issue never matches a real finding.
+
+#### Run it and read the results
+
+```sh
+gh workflow run page-speed.yml --ref main
+gh run list --workflow page-speed.yml --limit 3
+gh run view <run-id> --log
+gh run download <run-id> --dir page-speed-<run-id>
+```
+
+The job summary shows the table, the candidates, the conclusion, and links to the issues. The workflow writes reports to the runner's temporary directory, outside the checkout. `.gitignore` lists `page-speed-*/`, so a downloaded report stays out of commits.
+
+#### If the schedule does not start
+
+- **Main branch:** GitHub runs schedules only from the default branch. Check that `.github/workflows/page-speed.yml` is on `main`.
+- **Enabled workflow:** `gh workflow list --all` shows **Page speed audit** as `active`. Turn it on with `gh workflow enable page-speed.yml`. GitHub turns off schedules in a public repository after 60 days without activity.
+- **Cron:** five fields in UTC. GitHub can delay a scheduled run, or drop it under heavy load.
+- **GitHub Actions:** Actions must be allowed under **Settings → Actions**, and [githubstatus.com](https://www.githubstatus.com) should show no incident.
+
+A successful manual run checks the same steps without waiting for the schedule.
+
 ### Tokens and permissions
 
 Add these Actions repository secrets under **Settings → Secrets and variables → Actions**.
@@ -251,7 +314,7 @@ Add these Actions repository secrets under **Settings → Secrets and variables 
 | `CLAUDE_CODE_OAUTH_TOKEN` | Pays for the model from a Claude subscription. Create it with `claude setup-token` and replace it within a year. |
 | `AGENT_GITHUB_TOKEN` | Pushes branches and opens pull requests. Use a fine-grained token restricted to this repository, with read and write access to **Contents** and **Pull requests** only. |
 
-The `agent` and `publish` jobs in `claude.yml` give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. The `agent` job also has `actions: read` for the run limit, and `report` has only the two write permissions. Comments and issues use this token. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
+The `agent` and `publish` jobs in `claude.yml` give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. The `agent` job also has `actions: read` for the run limit, and `report` has only the two write permissions. Comments and issues use this token. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it. The page speed audit gets `contents: read` and `issues: write`, and no `AGENT_GITHUB_TOKEN`.
 
 `.github/claude/settings.json` applies only on the runner. It limits file tools to the repository, allows a fixed list of shell commands, and denies the rest. Shell commands run in a sandbox that hides the runner's home directory, except for the tools mise installed. Programs that an allowed command starts, such as tests, can read the job's `GITHUB_TOKEN`, which expires with the job, but not the Claude token.
 

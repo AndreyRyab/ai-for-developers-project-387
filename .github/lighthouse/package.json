@@ -1,0 +1,7 @@
+{
+  "name": "page-speed-audit",
+  "private": true,
+  "dependencies": {
+    "lighthouse": "13.7.0"
+  }
+}

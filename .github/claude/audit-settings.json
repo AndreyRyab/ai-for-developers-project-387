@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "env": {
+    "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
+    "DISABLE_AUTOUPDATER": "1"
+  },
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(gh issue list *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue create *)",
+      "Bash(gh issue comment *)"
+    ],
+    "deny": [
+      "Edit",
+      "WebFetch",
+      "WebSearch",
+      "Bash(gh issue close *)",
+      "Bash(gh issue delete *)",
+      "Bash(gh issue edit *)",
+      "Bash(gh issue lock *)",
+      "Bash(gh issue transfer *)"
+    ]
+  }
+}
