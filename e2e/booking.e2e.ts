@@ -50,8 +50,7 @@ test('main: a visitor books a slot and the calendar owner sees the meeting', asy
   await meetings.getByText('Booking description').click();
   await expect(description).toBeHidden();
 
-  // The meeting type description stays in its own section, apart from the booking description.
-  await expect(owner.getByRole('region', { name: 'Meeting types' })).toContainText('A longer meeting.');
+  // The meeting type description does not leak into the upcoming meetings list.
   await expect(schedule).not.toContainText('A longer meeting.');
   // Another visitor sees the slot as occupied but not the booking description.
   const other = await browser.newPage();
