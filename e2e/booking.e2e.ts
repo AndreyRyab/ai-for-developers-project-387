@@ -42,6 +42,22 @@ test('main: a visitor books a slot and the calendar owner sees the meeting', asy
   await expect(meetings).toHaveCount(1);
   await expect(meetings).toContainText('Product demo');
   await expect(meetings).toContainText('10:00–10:30');
+
+  const description = meetings.getByText('Walk through the new release');
+  await expect(description).toBeHidden();
+  await meetings.getByText('Booking description').click();
+  await expect(description).toBeVisible();
+  await meetings.getByText('Booking description').click();
+  await expect(description).toBeHidden();
+
+  // The meeting type description stays in its own section, apart from the booking description.
+  await expect(owner.getByRole('region', { name: 'Meeting types' })).toContainText('A longer meeting.');
+  await expect(schedule).not.toContainText('A longer meeting.');
+  // Another visitor sees the slot as occupied but not the booking description.
+  const other = await browser.newPage();
+  const { day: otherDay } = await openLastDay(other);
+  await expect(otherDay.getByText('Occupied · 10:00–10:30')).toBeVisible();
+  await expect(other.locator('main')).not.toContainText(/Product demo|Walk through the new release/);
 });
 
 test('adjacent: a visitor who loses a slot keeps the text, sees no private details, and books the next one', async ({ browser }) => {

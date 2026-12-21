@@ -109,6 +109,10 @@ model UpcomingMeeting {
   @example("Design review")
   title: string;
 
+  /** Booking description entered by the visitor when booking. It is not the meeting type description. */
+  @example("Walk through the new release")
+  description: string;
+
   @example(utcDateTime.fromISO("2026-12-07T09:00:00Z"))
   start: utcDateTime;
 

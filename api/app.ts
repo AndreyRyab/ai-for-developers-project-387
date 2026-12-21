@@ -19,7 +19,7 @@ function isIanaTimeZone(value: unknown): value is string {
 
 interface CalendarOptions {
   now?: () => Date;
-  bookings?: (UpcomingMeeting & Partial<Pick<NewBooking, 'description' | 'meetingTypeId'>>)[];
+  bookings?: (UpcomingMeeting & Partial<Pick<NewBooking, 'meetingTypeId'>>)[];
   /** Sets the calendar’s time zone up front, so visitors can book before the owner’s first visit. */
   baseTimeZone?: string;
   /** The absolute path of the built web app. Without it, the server answers API requests only. */

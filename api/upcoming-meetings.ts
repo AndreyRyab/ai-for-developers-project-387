@@ -11,10 +11,10 @@ export function upcomingMeetings(baseTimeZone: string, currentTime: Date, bookin
     return day;
   });
   const byDate = new Map(days.map(day => [day.date, day]));
-  for (const { title, start, end } of bookings) {
+  for (const { title, description, start, end } of bookings) {
     const instant = new Date(start);
     if (instant > currentTime) {
-      byDate.get(localDate.format(instant))?.meetings.push({ title, start, end });
+      byDate.get(localDate.format(instant))?.meetings.push({ title, description, start, end });
     }
   }
   for (const day of days) {

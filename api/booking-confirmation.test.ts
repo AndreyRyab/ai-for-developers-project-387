@@ -36,7 +36,10 @@ it('confirms a booking for the selected duration and shows its title in the owne
     expect(await response.json()).toEqual({ ...interval, baseTimeZone });
     const schedule = await fetch(`${address}/api/upcoming-meetings`);
     expect(schedule.status).toBe(200);
-    expect((await schedule.json())[0].meetings).toEqual([{ ...interval, title: sample.title }]);
+    expect((await schedule.json())[0].meetings).toEqual([{ ...interval, title: sample.title, description: sample.description }]);
+    const availability = await fetch(`${address}/api/availability?meetingTypeId=short-session`);
+    expect(availability.status).toBe(200);
+    expect(await availability.text()).not.toContain(sample.description);
   });
 });
 
@@ -114,8 +117,8 @@ it('reserves only one concurrent overlapping request and leaves the adjacent sta
     const schedule = await fetch(`${address}/api/upcoming-meetings`);
     expect(schedule.status).toBe(200);
     expect((await schedule.json())[0].meetings).toEqual([
-      { start, end, title: winningRequest.title },
-      { start: end, end: adjacentEnd, title: retry.title },
+      { start, end, title: winningRequest.title, description: winningRequest.description },
+      { start: end, end: adjacentEnd, title: retry.title, description: retry.description },
     ]);
   });
 });

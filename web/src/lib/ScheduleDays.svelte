@@ -39,6 +39,10 @@
             <li class="rounded-lg bg-teal-50 px-3 py-2">
               <p class="font-medium">{meeting.title}</p>
               <p class="text-sm text-stone-600"><time datetime={meeting.start}>{time.format(new Date(meeting.start))}</time>–<time datetime={meeting.end}>{time.format(new Date(meeting.end))}</time></p>
+              <details class="mt-1 text-sm">
+                <summary class="cursor-pointer text-stone-700">Booking description</summary>
+                <p class="mt-1 whitespace-pre-wrap break-words text-stone-700">{meeting.description}</p>
+              </details>
             </li>
           {/each}
         </ul>

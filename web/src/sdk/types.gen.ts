@@ -139,6 +139,10 @@ export type UpcomingMeeting = {
      * Title entered by the visitor when booking.
      */
     title: string;
+    /**
+     * Booking description entered by the visitor when booking. It is not the meeting type description.
+     */
+    description: string;
     start: string;
     end: string;
 };

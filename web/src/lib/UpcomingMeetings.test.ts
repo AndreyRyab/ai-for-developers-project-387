@@ -52,8 +52,8 @@ it('advances the open schedule at midnight in the original base time zone', asyn
 it('groups visitor titles and orders their time ranges on Belgrade dates when viewed from London', async () => {
   const now = new Date('2026-12-06T23:30:00Z');
   const bookings = [
-    { title: 'Design review', start: '2026-12-07T09:00:00Z', end: '2026-12-07T09:30:00Z' },
-    { title: 'Kickoff', start: '2026-12-07T08:00:00Z', end: '2026-12-07T08:15:00Z' },
+    { title: 'Design review', description: 'Review the sketches', start: '2026-12-07T09:00:00Z', end: '2026-12-07T09:30:00Z' },
+    { title: 'Kickoff', description: 'Agree on scope', start: '2026-12-07T08:00:00Z', end: '2026-12-07T08:15:00Z' },
   ];
   await withCalendarBrowser(createApp({ now: () => now, bookings }), async (browser, home) => {
     for (const timezoneId of ['Europe/Belgrade', 'Europe/London']) {
@@ -64,8 +64,16 @@ it('groups visitor titles and orders their time ranges on Belgrade dates when vi
       const schedule = page.getByRole('region', { name: 'Upcoming meetings' });
       const monday = schedule.getByRole('list', { name: 'Monday, December 7' });
       await expect.poll(() => monday.getByRole('listitem').allInnerTexts()).toEqual([
-        expect.stringMatching(/^Kickoff\s+09:00–09:15$/), expect.stringMatching(/^Design review\s+10:00–10:30$/),
+        expect.stringMatching(/^Kickoff\s+09:00–09:15\s+Booking description$/),
+        expect.stringMatching(/^Design review\s+10:00–10:30\s+Booking description$/),
       ]);
+      const kickoff = monday.getByRole('listitem').first();
+      expect(await kickoff.getByText('Agree on scope').isVisible()).toBe(false);
+      await kickoff.getByText('Booking description').click();
+      expect(await kickoff.getByText('Agree on scope').isVisible()).toBe(true);
+      expect(await monday.getByRole('listitem').last().getByText('Review the sketches').isVisible()).toBe(false);
+      await kickoff.getByText('Booking description').click();
+      expect(await kickoff.getByText('Agree on scope').isVisible()).toBe(false);
       expect(await schedule.getByRole('list').count()).toBe(1);
       expect(await schedule.getByRole('heading', { level: 3 }).count()).toBe(14);
       expect(await schedule.getByText('No upcoming meetings so far').count()).toBe(0);
@@ -77,8 +85,8 @@ it('groups visitor titles and orders their time ranges on Belgrade dates when vi
 it('removes the final card at its start and keeps the fifteenth date outside the empty schedule', async () => {
   let now = new Date('2026-12-07T08:59:00Z');
   const bookings = [
-    { title: 'Design review', start: '2026-12-07T09:00:00Z', end: '2026-12-07T09:15:00Z' },
-    { title: 'Later meeting', start: '2026-12-21T09:00:00Z', end: '2026-12-21T09:15:00Z' },
+    { title: 'Design review', description: 'Review the sketches', start: '2026-12-07T09:00:00Z', end: '2026-12-07T09:15:00Z' },
+    { title: 'Later meeting', description: 'Plan ahead', start: '2026-12-21T09:00:00Z', end: '2026-12-21T09:15:00Z' },
   ];
   await withCalendarBrowser(createApp({ now: () => now, bookings }), async (browser, home) => {
     const page = await browser.newPage({ timezoneId: 'Europe/Belgrade' });
@@ -108,7 +116,7 @@ it('removes the final card at its start and keeps the fifteenth date outside the
 
 it('shows new bookings on the open owner page while visible and when focus returns', async () => {
   const now = new Date('2026-12-07T08:00:00Z');
-  const bookings = [{ title: 'Kickoff', start: '2026-12-07T09:00:00Z', end: '2026-12-07T09:15:00Z' }];
+  const bookings = [{ title: 'Kickoff', description: 'Agree on scope', start: '2026-12-07T09:00:00Z', end: '2026-12-07T09:15:00Z' }];
   await withCalendarBrowser(createApp({ now: () => now, bookings }), async (browser, home) => {
     const page = await browser.newPage({ timezoneId: 'Europe/Belgrade' });
     await page.clock.install({ time: new Date('2026-12-07T07:59:00Z') });
@@ -116,7 +124,7 @@ it('shows new bookings on the open owner page while visible and when focus retur
     await openOwnerPage(page, home);
     const schedule = page.getByRole('region', { name: 'Upcoming meetings' });
     await schedule.getByText('Kickoff').waitFor();
-    bookings.push({ title: 'Review', start: '2026-12-07T11:00:00Z', end: '2026-12-07T11:15:00Z' });
+    bookings.push({ title: 'Review', description: 'Go over notes', start: '2026-12-07T11:00:00Z', end: '2026-12-07T11:15:00Z' });
     await page.clock.fastForward(60_000);
     await expect.poll(() => schedule.getByText('Review').isVisible()).toBe(true);
 
@@ -127,7 +135,7 @@ it('shows new bookings on the open owner page while visible and when focus retur
     expect(await schedule.getByRole('heading', { level: 3 }).count()).toBe(14);
 
     await page.context().setOffline(false);
-    bookings.push({ title: 'Planning', start: '2026-12-07T12:00:00Z', end: '2026-12-07T12:15:00Z' });
+    bookings.push({ title: 'Planning', description: 'Next quarter', start: '2026-12-07T12:00:00Z', end: '2026-12-07T12:15:00Z' });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect.poll(() => schedule.getByText('Planning').isVisible()).toBe(true);
     expect(await schedule.getByRole('alert').count()).toBe(0);
