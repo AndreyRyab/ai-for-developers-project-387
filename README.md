@@ -172,7 +172,7 @@ The two agents have separate events. `review.yml` reacts to pull request changes
 | Instructions | In the **Run the reviewer** step. Its log lists every file and command the reviewer used, and the run fails when the reviewer opened no files. |
 | Severity | `must-fix` for a defect or a broken rule, `consider` for a judgement call |
 | Agent access | Reading files, and a fixed list of read-only shell commands: `gh pr view`, `gh pr diff`, `gh pr checks`, `gh issue view`, `gh run view`, `git diff`, `git log`, `git show`, and `git status`. `.github/claude/review-settings.json` allows them and denies file changes and web access. The workflow adds `gh api` for the exact comment and review URLs of the pull request. Every other command is denied. |
-| Isolation | Shell commands run in a sandbox without the Claude token. `--setting-sources user` keeps hooks and settings from the pull request out of the run. |
+| Isolation | Shell commands run in a sandbox without the Claude token. The reviewer's settings, schema, and CLI version come from the base commit, and `--setting-sources user` ignores the project settings in the pull request. The workflow file itself comes from the pull request, so review changes to `.github/workflows/` yourself. |
 | Job permissions | Read access to `contents`, `issues`, `actions`, `checks`, and `statuses`, and `pull-requests: write` for the comment |
 | Time limits | 25 minutes for the job, 15 minutes for the agent |
 | Parallel runs | One per pull request. A new commit cancels the stale review that is still running. |
