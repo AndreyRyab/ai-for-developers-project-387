@@ -38,6 +38,14 @@ In the pull request, describe the behavior change and how you verified it. Link 
 
 ## Agent skills
 
+### Skills
+
+Project skills live in `.claude/skills/`, pinned in `skills-lock.json`. Update them with the `skills` CLI instead of editing the copies.
+
+### Agent on GitHub
+
+`/oc <task>` or `/claude <task>` in a new issue or pull request comment starts `.github/workflows/claude.yml`. Its instructions are in `.github/claude/prompt.md` and its permissions in `.github/claude/settings.json`. See [the README section](README.md#claude-agent-in-github-actions).
+
 ### Issue tracker
 
 Track tickets and specs in GitHub Issues. See [issue tracker conventions](docs/agents/issue-tracker.md).

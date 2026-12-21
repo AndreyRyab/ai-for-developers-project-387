@@ -99,6 +99,64 @@ Run `mise run dev` to start Fastify and Vite as background daemons. Open the loc
 
 The Quality gates workflow runs the same command on pull requests, pushes to `main`, and every Monday. The OSV scan requires network access and includes development dependencies from `package-lock.json`. The generation check uses a temporary directory and compares both generated outputs with the working tree.
 
+## Claude agent in GitHub Actions
+
+`.github/workflows/claude.yml` runs [Claude Code](https://code.claude.com/docs) on a GitHub runner when a trusted participant calls it from a comment. Use it to explain issues, answer questions about the repository, manage issues, and make small changes.
+
+### Call the agent
+
+Start a new comment on an issue, a pull request, or a pull request diff with one of these commands. The task follows on the same line and can continue below.
+
+| Command | Example |
+| --- | --- |
+| `/oc <task>` | `/oc explain this issue` |
+| `/claude <task>` | `/claude fix the typo in README.md` |
+
+| Setting | Value |
+| --- | --- |
+| Events | `issue_comment` and `pull_request_review_comment`, only `types: [created]` |
+| Who can call it | Repository owner, organization members, and collaborators. The workflow ignores bots and everyone else. |
+| Forks | The agent does not run on pull requests from forks. The run stops before any step that uses a secret. |
+| Model | `claude-sonnet-5-5`, set in the **Run the agent** step |
+| CLI version | Claude Code 2.1.353, locked in `.github/claude/package-lock.json` |
+| Time limits | 30 minutes for the `agent` job, 10 minutes for `publish` |
+| Parallel runs | One per issue or pull request. The next command waits. GitHub keeps one waiting run, so a third command replaces the second. |
+
+### Results
+
+- **Answer:** a comment from `github-actions[bot]` with a link to the run in **Actions**.
+- **File changes from an issue:** a new `agent/issue-<number>-<run>` branch and a pull request, which starts Quality gates.
+- **File changes from an open pull request:** a commit pushed to its branch.
+- **Failure:** a comment with a link to the run log.
+
+Review agent pull requests like any other. The agent can misread a task, and text in a public issue can try to mislead it.
+
+### Tokens and permissions
+
+Add these Actions repository secrets under **Settings → Secrets and variables → Actions**.
+
+| Secret | Purpose |
+| --- | --- |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Pays for the model from a Claude subscription. Create it with `claude setup-token` and replace it within a year. |
+| `AGENT_GITHUB_TOKEN` | Pushes branches and opens pull requests. Use a fine-grained token restricted to this repository, with read and write access to **Contents** and **Pull requests** only. |
+
+Both jobs give `GITHUB_TOKEN` `contents: read`, `issues: write`, and `pull-requests: write`. Comments and issues use it. The agent leaves its changes as a patch, and the separate `publish` job applies the patch on a fresh runner. `AGENT_GITHUB_TOKEN` exists only in that job, so the agent and the code it runs never see it.
+
+`.github/claude/settings.json` applies only on the runner. It limits file tools to the repository, allows a fixed list of shell commands, and denies the rest. The limit on file tools does not cover programs that an allowed command starts, such as tests. Those programs can read the job's `GITHUB_TOKEN`, which expires with the job, but not the Claude token.
+
+### Differences from OpenCode
+
+The course describes OpenCode CLI. This project uses Claude Code for the same scenarios:
+
+| OpenCode | This repository |
+| --- | --- |
+| `opencode run` | `claude --print` |
+| `OPENCODE_API_KEY` | `CLAUDE_CODE_OAUTH_TOKEN` |
+| `external_directory` in `opencode.json` | `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` in `.github/claude/settings.json` |
+| `/oc`, `/opencode` | `/oc`, `/claude` |
+
+The runner gets its skills from `.claude/skills/`. They are copied from [mattpocock/skills](https://github.com/mattpocock/skills) at the commit recorded in `skills-lock.json`.
+
 ## Run with Docker
 
 The image contains the API and the built web app, and it needs no database or other services. From the repository root, run:

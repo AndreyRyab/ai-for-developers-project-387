@@ -1,0 +1,235 @@
+name: Claude agent
+
+on:
+  # Exception approved by the repository owner, review by 2027-03-21: comments are the only way to call
+  # the agent. The job condition admits trusted people only, and the first step rejects forks.
+  issue_comment: # jactionlint ignore=dangerous-triggers
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  agent:
+    # issue_comment runs with secrets even on fork pull requests, so the first step rejects those.
+    if: >-
+      github.event.comment.user.type != 'Bot' &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+      (startsWith(github.event.comment.body, '/oc ') || startsWith(github.event.comment.body, '/claude ')) &&
+      (github.event_name == 'issue_comment' ||
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Set on the job so that ignored comments never take a place in the queue.
+    concurrency:
+      group: claude-agent-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      changed: ${{ steps.collect.outputs.changed }}
+      sha: ${{ steps.target.outputs.sha }}
+      head_ref: ${{ steps.target.outputs.head_ref }}
+    env:
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      IS_PR: ${{ github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request != null }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Resolve the target and reject forks
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_SHA: ${{ github.sha }}
+        run: |
+          sha=$DEFAULT_SHA
+          head_ref=
+          if [[ $IS_PR == true ]]; then
+            pr=$(gh pr view "$NUMBER" --json isCrossRepository,state,headRefName,headRefOid)
+            if [[ $(jq -r .isCrossRepository <<< "$pr") != false ]]; then
+              echo '::error::The agent does not run on pull requests from forks.'
+              exit 1
+            fi
+            if [[ $(jq -r .state <<< "$pr") == OPEN ]]; then
+              sha=$(jq -r .headRefOid <<< "$pr")
+              head_ref=$(jq -r .headRefName <<< "$pr")
+            fi
+          fi
+          {
+            echo "sha=$sha"
+            echo "head_ref=$head_ref"
+          } >> "$GITHUB_OUTPUT"
+      - name: Check out the target commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install project tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.0
+      - run: npm ci
+      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB hides the Claude token from shell commands and needs
+      # bubblewrap and socat. Ubuntu blocks the user namespaces it creates unless this setting is off.
+      - name: Install the command sandbox
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --quiet bubblewrap socat
+          if [[ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+            sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          bwrap --ro-bind / / --unshare-pid --proc /proc true
+      - name: Install the pinned Claude Code CLI
+        run: |
+          npm ci --prefix .github/claude
+          echo "$PWD/.github/claude/node_modules/.bin" >> "$GITHUB_PATH"
+          .github/claude/node_modules/.bin/claude --version
+      - name: Run the agent
+        timeout-minutes: 20
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.comment.user.login }}
+          BODY: ${{ github.event.comment.body }}
+          FILE_PATH: ${{ github.event.comment.path }}
+          FILE_LINE: ${{ github.event.comment.line }}
+        run: |
+          kind=issue
+          if [[ $IS_PR == true ]]; then kind='pull request'; fi
+          {
+            printf 'Repository: %s\nTarget: %s #%s\n' "$GITHUB_REPOSITORY" "$kind" "$NUMBER"
+            if [[ -n $FILE_PATH ]]; then printf 'Review comment on: %s:%s\n' "$FILE_PATH" "$FILE_LINE"; fi
+            printf 'Calling comment from %s:\n\n%s\n' "$AUTHOR" "${BODY#* }"
+          } > "$RUNNER_TEMP/task.md"
+          status=0
+          claude --print \
+            --model claude-sonnet-5-5 \
+            --settings .github/claude/settings.json \
+            --strict-mcp-config \
+            --append-system-prompt-file .github/claude/prompt.md \
+            --json-schema "$(cat .github/claude/output-schema.json)" \
+            --output-format json \
+            < "$RUNNER_TEMP/task.md" > "$RUNNER_TEMP/result.json" || status=$?
+          jq '{subtype, is_error, num_turns, duration_ms, permission_denials}' "$RUNNER_TEMP/result.json"
+          if ! jq -e '.is_error == false and (.structured_output.reply | type == "string")' "$RUNNER_TEMP/result.json" > /dev/null; then
+            jq -r '.result // empty' "$RUNNER_TEMP/result.json"
+            echo "::error::Claude Code returned no answer (exit code $status)."
+            exit 1
+          fi
+      - name: Collect file changes
+        id: collect
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/change"
+          git add --all
+          git diff --cached --binary "$SHA" > "$RUNNER_TEMP/change/change.patch"
+          jq -r '.structured_output.pr_title // ""' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/change/title"
+          jq -r '.structured_output.pr_body // ""' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/change/body.md"
+          if [[ -s $RUNNER_TEMP/change/change.patch ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload the patch
+        if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+          retention-days: 7
+      - name: Post the answer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq -r --arg run "$RUN_URL" '.structured_output.reply[0:60000] + "\n\n---\n[Agent run](" + $run + ")"' \
+            "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/reply.md"
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/reply.md"
+      - name: Report a failed run
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "The agent could not finish this command. See the [run log]($RUN_URL)."
+
+  # A fresh runner keeps AGENT_GITHUB_TOKEN away from the agent and from any code it ran.
+  publish:
+    needs: agent
+    if: needs.agent.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: claude-publish-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out the commit the agent worked on
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.agent.outputs.sha }}
+          token: ${{ secrets.AGENT_GITHUB_TOKEN }}
+      - name: Download the patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - name: Commit and push the change
+        id: push
+        env:
+          HEAD_REF: ${{ needs.agent.outputs.head_ref }}
+        run: |
+          title=$(head -n 1 "$RUNNER_TEMP/change/title")
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: .+'
+          if [[ ! $title =~ $pattern ]]; then title='chore: apply agent changes'; fi
+          branch=$HEAD_REF
+          if [[ -z $branch ]]; then
+            title="$title (#$NUMBER)"
+            branch="agent/issue-$NUMBER-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          fi
+          git apply --index --binary "$RUNNER_TEMP/change/change.patch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --message "$title"
+          git push origin "HEAD:refs/heads/$branch"
+          {
+            echo "title=$title"
+            echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+      - name: Open a pull request
+        id: pr
+        if: needs.agent.outputs.head_ref == ''
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          TITLE: ${{ steps.push.outputs.title }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          printf '\n\nRelated to #%s. Created by the [agent run](%s).\n' "$NUMBER" "$RUN_URL" >> "$RUNNER_TEMP/change/body.md"
+          url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$BRANCH" \
+            --title "$TITLE" --body-file "$RUNNER_TEMP/change/body.md")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Report the result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          if [[ $STATUS != success ]]; then
+            body="The agent changed files, but publishing them failed. See the [run log]($RUN_URL)."
+          elif [[ -n $PR_URL ]]; then
+            body="Opened $PR_URL"
+          else
+            body="Pushed the change to \`$BRANCH\`."
+          fi
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body"
