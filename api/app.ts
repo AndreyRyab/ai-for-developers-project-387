@@ -70,9 +70,11 @@ export function createApp({ now = () => new Date(), bookings = [], baseTimeZone,
     const { start, title, description } = request.body;
     const errors = validateMeetingDetails(request.body);
     if (errors.title || errors.description) return reply.code(400).send({ message: errors.title ?? errors.description });
+    // Reject the body before parsing: Date.parse throws on some JSON values that are not strings.
+    if (request.validationError) return reply.code(400).send({ message: 'Invalid start time.' });
     const currentTime = now();
     const instant = Date.parse(start);
-    if (request.validationError || !Number.isFinite(instant)) return reply.code(400).send({ message: 'Invalid start time.' });
+    if (!Number.isFinite(instant)) return reply.code(400).send({ message: 'Invalid start time.' });
     if (instant < currentTime.getTime()) return reply.code(409).send({ code: 'start-in-past' });
     const interval = bookingWindow(baseTimeZone, currentTime, meetingType.durationMinutes).intervalAt(instant);
     // Date.parse truncates subseconds to milliseconds, but a quarter-hour has no fractional seconds.
