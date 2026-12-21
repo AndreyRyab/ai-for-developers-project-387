@@ -18,7 +18,6 @@
       "Bash(gh issue comment *)"
     ],
     "deny": [
-      "Edit",
       "WebFetch",
       "WebSearch",
       "Bash(gh issue close *)",

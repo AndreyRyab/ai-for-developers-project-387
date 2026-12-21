@@ -269,7 +269,7 @@ While you push often, keep the pull request a draft to save model usage. The rev
 3. A new issue describes the problem with its values, proposes an action, and links the report: the app, the commit of `main`, the Lighthouse settings, the run, and the artifact. It gets the labels `page-speed` and `needs-triage`.
 4. It posts one comment in the **Page speed audit log** issue, labelled `page-speed-log`: the app, a table of scores and metrics for each page, the conclusion, and the run link. When nothing reaches the thresholds, the conclusion says so. The values stay in the comment after the artifact expires.
 
-The agent publishes by itself, so the **Check the published result** step confirms what it did. The run fails when the log has no comment or several comments for this run, when a comment with the run link is on an issue that the agent did not report, when the agent reports a finding without candidates, when a new issue lacks its labels or marker, or when two open `page-speed` issues share a key. A failed run leaves a comment in the log.
+The agent publishes by itself, so the **Check the published result** step confirms what it did. The run fails when the log has no comment or several comments for this run, when a comment with the run link is on an issue that the agent did not report, when the agent reports a finding without candidates or a finding without its issue, when a new issue lacks its labels or marker, or when two open `page-speed` issues share a key. A failed run leaves a comment in the log.
 
 #### A finding is an incoming request
 

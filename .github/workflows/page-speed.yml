@@ -212,11 +212,13 @@ jobs:
             jq . "$dir/summary.json"
           } > "$out/prompt.md"
           status=0
+          # Claude Code checks every file-writing tool, Write included, against Edit rules. Without an allow
+          # rule, dontAsk denies writes everywhere else, so the agent can write only its drafts.
           timeout --kill-after=30s 13m claude --print \
             --model claude-sonnet-5-5 \
             --settings .github/claude/audit-settings.json \
             --tools Read,Glob,Grep,Bash,Write \
-            --allowedTools "Write(/$dir/drafts/**)" \
+            --allowedTools "Edit(/$dir/drafts/**)" \
             --add-dir "$dir" \
             --strict-mcp-config \
             --json-schema "$(cat .github/claude/audit-schema.json)" \
@@ -262,6 +264,11 @@ jobs:
           if jq -e '.candidates == []' "$summary" > /dev/null &&
             jq -e '.structured_output | .outcome != "no_findings" or any(.issues[]; .action == "created")' "$result" > /dev/null; then
             echo '::error::The report has no candidates, but the agent reported a finding.'
+            status=1
+          fi
+          if ! jq -e '.structured_output | if .outcome == "new_finding" then any(.issues[]; .action == "created")
+              elif .outcome == "known_finding" then .issues != [] else true end' "$result" > /dev/null; then
+            echo "::error::The agent reported $(jq -r .structured_output.outcome "$result") without a matching issue."
             status=1
           fi
           training=$(jq .training "$summary")
