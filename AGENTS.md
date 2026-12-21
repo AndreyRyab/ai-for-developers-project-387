@@ -50,6 +50,12 @@ Project skills live in `.claude/skills/`, pinned in `skills-lock.json`. Update t
 
 Opening an issue as a trusted author starts `.github/workflows/triage.yml`, which holds its own instructions. It skips sub-issues and issues that already have a state label. When you publish a spec or ticket, add `ready-for-agent` in the same `gh issue create` command.
 
+### Pull request review
+
+Opening a pull request, pushing to it, or marking a draft as ready starts `.github/workflows/review.yml`. It passes the calendar criteria in [REVIEW.md](REVIEW.md) to an independent reviewer. Read them before you change booking behavior.
+
+Resolve every finding before the merge: fix it, or answer it by number in a pull request comment with the reason it stays. When a finding could come back, add a test, a lint rule, or a clearer rule in `REVIEW.md` or this file in the same pull request.
+
 ### Issue tracker
 
 Track tickets and specs in GitHub Issues. See [issue tracker conventions](docs/agents/issue-tracker.md).

@@ -103,7 +103,7 @@ The Quality gates workflow runs the same command on pull requests, pushes to `ma
 
 `.github/workflows/claude.yml` runs [Claude Code](https://code.claude.com/docs) on a GitHub runner when a trusted participant calls it from a comment. Use it to explain issues, answer questions about the repository, manage issues, and make small changes.
 
-A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues).
+A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues). A third, `.github/workflows/review.yml`, reviews pull requests. See [Automatic pull request review](#automatic-pull-request-review).
 
 ### Call the agent
 
@@ -136,8 +136,8 @@ Review agent pull requests like any other. The agent can misread a task, and tex
 ### Find the result and logs of a run
 
 - **Comment:** the answer or failure notice appears in the same issue or pull request, with a link to the run.
-- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request. For automatic triage, choose **Issue triage**, which has one `triage` job.
-- **Command line:** list recent runs with `gh run list --workflow claude.yml`, or `--workflow triage.yml` for automatic triage, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
+- **Actions tab:** open **Actions**, choose the **Claude agent** workflow, and open the run. The `agent` job log shows each step, and `publish` shows the comment, branch, and pull request. For automatic triage, choose **Issue triage**, which has one `triage` job. For reviews, choose **Pull request review**, which has one `review` job.
+- **Command line:** list recent runs with `gh run list --workflow claude.yml`, `--workflow triage.yml` for automatic triage, or `--workflow review.yml` for reviews, then read a log with `gh run view <run-id> --log`. Add `--log-failed` to see only failed steps.
 
 ### Automatic triage of new issues
 
@@ -154,6 +154,34 @@ Review agent pull requests like any other. The agent can misread a task, and tex
 | Parallel runs | One for the whole repository. GitHub keeps one waiting run, so a third issue opened at the same time cancels the second one's triage. |
 
 To triage an issue again, or one whose run was canceled, comment `/claude run triage`.
+
+### Automatic pull request review
+
+`.github/workflows/review.yml` reviews a pull request against the calendar criteria in [REVIEW.md](REVIEW.md). The reviewer is independent of the author: it starts with an empty context and gets only the criteria, the pull request's description, commits, diff, and comments, the source issue with its comments, and the CI results. It prepares the text, and a separate step publishes it with `gh pr comment`. The review never changes code, and it never approves or blocks a merge.
+
+The two agents have separate events. `review.yml` reacts to pull request changes and only comments. `claude.yml` reacts to comments and changes code only when a person asks with `/oc` or `/claude`. To have the agent fix a finding, comment `/claude fix finding 1`.
+
+| Setting | Value |
+| --- | --- |
+| Events | `pull_request`, only `types: [opened, synchronize, reopened, ready_for_review]`, so each push starts a new review |
+| Whose pull requests | Repository owner, organization members, collaborators, and `github-actions[bot]`, from branches in this repository. This includes pull requests that the Claude agent opens. |
+| Skipped pull requests | Drafts, forks, other authors, and Release Please |
+| Criteria | `REVIEW.md` from the base commit, so a pull request cannot relax its own criteria. The workflow puts the text into the request to `claude --print`. |
+| Source issue | Issues that the pull request closes, or names in a `(#12)` suffix |
+| CI results | The job waits up to five minutes for the other checks, then passes on their results and the end of each failed log |
+| Instructions | In the **Run the reviewer** step |
+| Severity | `must-fix` for a defect or a broken rule, `consider` for a judgement call |
+| Agent access | Reading files, and a fixed list of read-only shell commands: `gh pr view`, `gh pr diff`, `gh pr checks`, `gh issue view`, `gh run view`, `git diff`, `git log`, `git show`, and `git status`. `.github/claude/review-settings.json` allows them and denies file changes and web access. The workflow adds `gh api` for the exact comment and review URLs of the pull request. Every other command is denied. |
+| Isolation | Shell commands run in a sandbox without the Claude token. `--setting-sources user` keeps hooks and settings from the pull request out of the run. |
+| Job permissions | Read access to `contents`, `issues`, `actions`, `checks`, and `statuses`, and `pull-requests: write` for the comment |
+| Time limits | 25 minutes for the job, 15 minutes for the agent |
+| Parallel runs | One per pull request. A new commit cancels the stale review that is still running. |
+
+A pull request from a fork never receives `CLAUDE_CODE_OAUTH_TOKEN`. Do not switch the workflow to `pull_request_target`, which would run with secrets on code from forks.
+
+Resolve every finding before the merge: fix it, or answer it by number in a pull request comment with the reason it stays. The next review reads the answer. Turn a mistake that could come back into a test, a lint rule, or a clearer instruction.
+
+While you push often, keep the pull request a draft to save model usage. The review starts when you mark it ready.
 
 ### Tokens and permissions
 
@@ -177,6 +205,7 @@ The course describes OpenCode CLI. This project uses Claude Code for the same sc
 | `opencode run` | `claude --print` |
 | `OPENCODE_API_KEY` | `CLAUDE_CODE_OAUTH_TOKEN` |
 | `external_directory` in `opencode.json` | `blockReadsOutsideWorkingDirectories` and `blockWritesOutsideWorkingDirectories` in `.github/claude/settings.json` |
+| `permission` rules in `OPENCODE_CONFIG_CONTENT` for the review | `.github/claude/review-settings.json`, passed with `--settings` |
 | `/oc`, `/opencode` | `/oc`, `/claude` |
 
 The runner gets its skills from `.claude/skills/`. They are copied from [mattpocock/skills](https://github.com/mattpocock/skills) at the commit recorded in `skills-lock.json`.
