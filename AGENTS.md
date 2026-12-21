@@ -34,7 +34,7 @@ Earlier commit subjects use imperative verbs such as “Add” and “Remove.”
 
 When a commit implements a GitHub issue, append the issue number in parentheses to the commit subject, for example `feat: book an available slot (#12)`.
 
-In the pull request, describe the behavior change and how you verified it. Link a related issue when one exists. The Quality gates workflow runs `mise run check` on pull requests.
+In the pull request, fill in every section of [the template](.github/pull_request_template.md): behavior, verification, risk, and rollback. `gh pr create --body` skips the template, so copy its sections yourself. Link a related issue when one exists. The Quality gates workflow runs `mise run check` on pull requests.
 
 ## Agent skills
 
