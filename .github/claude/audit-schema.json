@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["outcome", "conclusion", "issues", "log_comment_url"],
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": ["new_finding", "known_finding", "no_findings"],
+      "description": "new_finding when this run created an issue, known_finding when every finding already has an issue, no_findings when there are no candidates."
+    },
+    "conclusion": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One or two sentences for the job summary."
+    },
+    "issues": {
+      "type": "array",
+      "description": "Every issue that matches a finding of this run, whether or not you changed it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "keys", "action"],
+        "properties": {
+          "number": { "type": "integer", "minimum": 1 },
+          "keys": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "action": {
+            "type": "string",
+            "enum": ["created", "commented", "unchanged", "not_planned"],
+            "description": "created: new issue. commented: open issue with new information. unchanged: open issue without new information. not_planned: closed as not planned, left alone."
+          }
+        }
+      }
+    },
+    "log_comment_url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "URL of the comment you posted on the log issue."
+    }
+  }
+}
