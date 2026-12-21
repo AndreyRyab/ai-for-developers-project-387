@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.1...v0.4.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ci:** let the agent run mise inside its sandbox ([679594c](https://github.com/AndreyRyab/ai-for-developers-project-387/commit/679594c983aa2728c5ba00844b91b3ece7bf21b0))
+
 ## [0.4.1](https://github.com/AndreyRyab/ai-for-developers-project-387/compare/v0.4.0...v0.4.1) (2026-12-20)
 
 
