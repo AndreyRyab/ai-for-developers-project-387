@@ -36,8 +36,12 @@ it('lets a visitor book a free slot and shows the meeting in the owner’s upcom
     await owner.reload();
     const meetings = schedule.getByRole('list', { name: 'Tuesday, December 8' }).getByRole('listitem');
     await expect.poll(() => meetings.allInnerTexts()).toEqual([
-      expect.stringMatching(/^Product demo\s+10:00–10:30$/),
+      expect.stringMatching(/^Product demo\s+10:00–10:30\s+Booking description$/),
     ]);
+    const description = meetings.getByText('Walk through the new release');
+    expect(await description.isVisible()).toBe(false);
+    await meetings.getByText('Booking description').click();
+    expect(await description.isVisible()).toBe(true);
     expect(await schedule.getByText('No upcoming meetings so far').count()).toBe(0);
   });
 }, 30000);

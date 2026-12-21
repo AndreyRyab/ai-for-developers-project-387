@@ -432,6 +432,7 @@ components:
       type: object
       required:
         - title
+        - description
         - start
         - end
       properties:
@@ -440,6 +441,11 @@ components:
           description: Title entered by the visitor when booking.
           examples:
             - Design review
+        description:
+          type: string
+          description: Booking description entered by the visitor when booking. It is not the meeting type description.
+          examples:
+            - Walk through the new release
         start:
           type: string
           format: date-time
