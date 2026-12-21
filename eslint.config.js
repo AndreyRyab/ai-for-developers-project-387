@@ -4,7 +4,7 @@ import svelte from 'eslint-plugin-svelte';
 import ts from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['web/dist/', 'web/src/sdk/']),
+  globalIgnores(['e2e/results/', 'running-app-*/', 'web/dist/', 'web/src/sdk/']),
   js.configs.recommended,
   {
     files: ['**/*.ts', '**/*.svelte'],

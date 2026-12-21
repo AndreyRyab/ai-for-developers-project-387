@@ -47,7 +47,7 @@ For any other change, use the row with the closest consequences.
 
 - A change to a request, response, or status code starts in `spec/main.tsp`, and the API returns what the contract declares. The web app calls the generated SDK.
 - A changed booking rule has a test on both sides of its boundary, such as a meeting that ends at 18:00 and one that would end later.
-- Tests set the current time and the base time zone, so they pass on any date and machine.
+- Tests set the current time and the base time zone, so they pass on any date and machine. The scenarios in `e2e/` run the real server, which uses the real time, so they take dates and slots from the page instead.
 
 ## Findings
 

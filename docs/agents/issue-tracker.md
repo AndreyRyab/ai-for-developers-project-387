@@ -3,6 +3,7 @@
 Use `gh` to manage tickets and specs in `AndreyRyab/ai-for-developers-project-387`. Before filing the first issue in a session, verify the target with `gh repo view --json nameWithOwner`.
 
 - Publish a ticket or spec with `gh issue create --title "..." --body-file <file>`.
+- In a spec, name a **Main** and an **Adjacent** scenario under a `## Scenarios` heading. The adjacent one is nearby behavior that must not change. The Running app check covers both, so agree on them before the implementation starts.
 - Fetch a ticket with `gh issue view <number> --json number,title,body,labels,comments`. Find open work with `gh issue list --state open` and filter with `--label`.
 - Link child tickets with `gh issue create --parent <parent>`. Record dependencies with `gh issue edit <child> --add-blocked-by <blocker>`. A ticket is ready to start once all blockers are closed.
 - Update labels with `gh issue edit --add-label` or `--remove-label`. Record a resolution with `gh issue comment <number> --body-file <file>` before running `gh issue close <number>`.
