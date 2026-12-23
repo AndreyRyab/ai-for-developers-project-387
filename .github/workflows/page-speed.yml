@@ -1,9 +1,7 @@
 name: Page speed audit
 
 on:
-  schedule:
-    # Once a day at 03:17 UTC. GitHub delays scheduled runs at the top of the hour the most.
-    - cron: '17 3 * * *'
+  # Manual runs only. The daily schedule was removed on 2026-12-23.
   workflow_dispatch:
     inputs:
       report:
