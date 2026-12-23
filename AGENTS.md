@@ -60,7 +60,7 @@ Resolve every finding before the merge: fix it, or answer it by number in a pull
 
 ### Page speed audit
 
-`.github/workflows/page-speed.yml` audits the live app with Lighthouse every day and on a manual run. Its agent files an issue labelled `page-speed` and `needs-triage` for each new finding and comments on the **Page speed audit log** issue. Treat such an issue as an incoming request: a person decides on it before a spec. See [the README section](README.md#page-speed-audit).
+`.github/workflows/page-speed.yml` audits the live app with Lighthouse when a person starts it manually. It has no schedule. Its agent files an issue labelled `page-speed` and `needs-triage` for each new finding and comments on the **Page speed audit log** issue. Treat such an issue as an incoming request: a person decides on it before a spec. See [the README section](README.md#page-speed-audit).
 
 ### Check of the running app
 

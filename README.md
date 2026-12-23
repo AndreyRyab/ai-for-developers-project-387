@@ -137,7 +137,7 @@ git worktree remove ../base
 
 `.github/workflows/claude.yml` runs [Claude Code](https://code.claude.com/docs) on a GitHub runner when a trusted participant calls it from a comment. Use it to explain issues, answer questions about the repository, manage issues, and make small changes.
 
-A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues). A third, `.github/workflows/review.yml`, reviews pull requests. See [Automatic pull request review](#automatic-pull-request-review). A fourth, `.github/workflows/page-speed.yml`, audits the speed of the live app's pages every day. See [Page speed audit](#page-speed-audit).
+A second workflow, `.github/workflows/triage.yml`, triages new issues without a command. See [Automatic triage of new issues](#automatic-triage-of-new-issues). A third, `.github/workflows/review.yml`, reviews pull requests. See [Automatic pull request review](#automatic-pull-request-review). A fourth, `.github/workflows/page-speed.yml`, audits the speed of the live app's pages on a manual run. See [Page speed audit](#page-speed-audit).
 
 ### Call the agent
 
@@ -248,7 +248,7 @@ While you push often, keep the pull request a draft to save model usage. The rev
 
 | Setting | Value |
 | --- | --- |
-| Events | `schedule` with the cron expression `17 3 * * *`, once a day at 03:17 UTC, and `workflow_dispatch` for a manual run. Both run the file from `main`. |
+| Events | `workflow_dispatch` only: a person starts each run. The daily schedule was removed on 2026-12-23. Run the file from `main`. |
 | App | The live app at [call-calendar-sd42.onrender.com](https://call-calendar-sd42.onrender.com): `/`, `/booking`, and `/owner`. The step first calls `/api/health` until Render wakes the app, so the start-up time does not count. |
 | Report | Lighthouse 13.7.0, locked in `.github/lighthouse/package-lock.json`. The performance category on a mobile device with simulated throttling. Each page runs three times, and the run with the median score is kept. |
 | Candidates | `.github/lighthouse/summarize.jq` turns the reports into `summary.json`. A candidate is a metric outside Lighthouse's "good" range, or an insight or diagnostic that would save at least 300 ms of LCP or FCP, 100 ms of TBT or INP, 0.05 of CLS, or 100 KiB. Smaller results are minor and only go into the log. |
@@ -256,7 +256,7 @@ While you push often, keep the pull request a draft to save model usage. The rev
 | Agent access | Reading the repository and the report, writing drafts to the report's `drafts/` folder, and four shell commands: `gh issue list`, `gh issue view`, `gh issue create`, and `gh issue comment`. `.github/claude/audit-settings.json` allows them and denies the rest. |
 | Job permissions | `contents: read` and `issues: write`. The agent's commands use `GITHUB_TOKEN`, passed as `GH_TOKEN`. The audit changes no code and opens no pull requests, so it gets no `AGENT_GITHUB_TOKEN`. |
 | Time limits | 30 minutes for the job, 15 minutes for the agent step, which stops the model after 13 |
-| Parallel runs | One audit at a time, through `concurrency: page-speed-audit`, so two runs cannot both miss each other's issue. A manual run during the scheduled one waits. |
+| Parallel runs | One audit at a time, through `concurrency: page-speed-audit`, so two runs cannot both miss each other's issue. A second run started during the first one waits. |
 | Evidence | The `page-speed-audit-<run>-<attempt>` artifact, kept for 90 days: `summary.json`, `run.json` with the app and the commit, `reports/` with the JSON and HTML report of each page, and `runs/` with the JSON of every run. `page-speed-agent-<run>-<attempt>` keeps the agent's request, answer, and drafts. |
 
 #### What the agent does
@@ -296,14 +296,11 @@ gh run download <run-id> --dir page-speed-<run-id>
 
 The job summary shows the table, the candidates, the conclusion, and links to the issues. The workflow writes reports to the runner's temporary directory, outside the checkout. `.gitignore` lists `page-speed-*/`, so a downloaded report stays out of commits.
 
-#### If the schedule does not start
+#### If a run does not start
 
-- **Main branch:** GitHub runs schedules only from the default branch. Check that `.github/workflows/page-speed.yml` is on `main`.
-- **Enabled workflow:** `gh workflow list --all` shows **Page speed audit** as `active`. Turn it on with `gh workflow enable page-speed.yml`. GitHub turns off schedules in a public repository after 60 days without activity.
-- **Cron:** five fields in UTC. GitHub can delay a scheduled run, or drop it under heavy load.
+- **Enabled workflow:** `gh workflow list --all` shows **Page speed audit** as `active`. Turn it on with `gh workflow enable page-speed.yml`.
+- **Branch:** start the run with `--ref main`, so it uses the reviewed workflow file.
 - **GitHub Actions:** Actions must be allowed under **Settings → Actions**, and [githubstatus.com](https://www.githubstatus.com) should show no incident.
-
-A successful manual run checks the same steps without waiting for the schedule.
 
 #### Results of the first runs
 
